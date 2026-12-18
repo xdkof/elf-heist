@@ -1,0 +1,262 @@
+{
+ "mid_game": {
+  "game_id": "sckso6XqWn0",
+  "phase": "play",
+  "turn": 2,
+  "turns": 3,
+  "players": [
+   "Mia",
+   "Kabir",
+   "Zoya"
+  ],
+  "gifts": [
+   "scarf",
+   "socks",
+   "candle",
+   "mug",
+   "book",
+   "puzzle",
+   "plant",
+   "chocolates"
+  ],
+  "history": [
+   {
+    "turn": 1,
+    "player": "Mia",
+    "move": "probe",
+    "line": "Kabir, I see you\u2019re going for the *socks* again\u2014still trying to look fancy in 2024?",
+    "target": "Kabir",
+    "result": ""
+   },
+   {
+    "turn": 1,
+    "player": "Zoya",
+    "move": "probe",
+    "line": "Mia, I heard you\u2019re stuck with the same old book this year\u2014still pretending you read it?",
+    "target": "Mia",
+    "result": ""
+   },
+   {
+    "turn": 1,
+    "player": "Kabir",
+    "move": "bluff",
+    "line": "Zoya, I bet you're sweating over that plant you got\u2014probably won\u2019t even survive a week!",
+    "target": "Zoya",
+    "result": ""
+   },
+   {
+    "turn": 2,
+    "player": "Kabir",
+    "move": "offer_trade",
+    "line": "Mia, let's trade\u2014your overused book for my *real* gift, and I promise it's not socks!",
+    "target": "Mia",
+    "result": "pending"
+   },
+   {
+    "turn": 2,
+    "player": "Mia",
+    "move": "offer_trade",
+    "line": "Zoya, swap your sad plant for my *luxurious* candle\u2014flame on, darling.",
+    "target": "Zoya",
+    "result": "cedar_denied"
+   },
+   {
+    "turn": 2,
+    "player": "Zoya",
+    "move": "bluff",
+    "line": "Mia, I bet your *candle* is nothing but a cheap flicker compared to my *actual* gift!",
+    "target": "Mia",
+    "result": ""
+   }
+  ],
+  "you": {
+   "name": "Mia",
+   "card": "trader",
+   "secret": {
+    "gift": "chocolates",
+    "recipient": "Zoya"
+   },
+   "tokens": 2,
+   "guessed": false,
+   "clues": []
+  },
+  "cards": [
+   {
+    "trade_id": "e4ca71fd",
+    "partner": "Kabir",
+    "pitch": "Mia, let's trade\u2014your overused book for my *real* gift, and I promise it's not socks!",
+    "fact": "You give: tier 2 clue about your secret. You get: tier 2 clue from Kabir's elf.",
+    "ms_left": 9999
+   }
+  ],
+  "waiting": true
+ },
+ "reveal": {
+  "game_id": "sckso6XqWn0",
+  "phase": "reveal",
+  "turn": 3,
+  "turns": 3,
+  "players": [
+   "Mia",
+   "Kabir",
+   "Zoya"
+  ],
+  "gifts": [
+   "scarf",
+   "socks",
+   "candle",
+   "mug",
+   "book",
+   "puzzle",
+   "plant",
+   "chocolates"
+  ],
+  "history": [
+   {
+    "turn": 1,
+    "player": "Mia",
+    "move": "probe",
+    "line": "Kabir, I see you\u2019re going for the *socks* again\u2014still trying to look fancy in 2024?",
+    "target": "Kabir",
+    "result": ""
+   },
+   {
+    "turn": 1,
+    "player": "Zoya",
+    "move": "probe",
+    "line": "Mia, I heard you\u2019re stuck with the same old book this year\u2014still pretending you read it?",
+    "target": "Mia",
+    "result": ""
+   },
+   {
+    "turn": 1,
+    "player": "Kabir",
+    "move": "bluff",
+    "line": "Zoya, I bet you're sweating over that plant you got\u2014probably won\u2019t even survive a week!",
+    "target": "Zoya",
+    "result": ""
+   },
+   {
+    "turn": 2,
+    "player": "Kabir",
+    "move": "offer_trade",
+    "line": "Mia, let's trade\u2014your overused book for my *real* gift, and I promise it's not socks!",
+    "target": "Mia",
+    "result": "traded"
+   },
+   {
+    "turn": 2,
+    "player": "Mia",
+    "move": "offer_trade",
+    "line": "Zoya, swap your sad plant for my *luxurious* candle\u2014flame on, darling.",
+    "target": "Zoya",
+    "result": "cedar_denied"
+   },
+   {
+    "turn": 2,
+    "player": "Zoya",
+    "move": "bluff",
+    "line": "Mia, I bet your *candle* is nothing but a cheap flicker compared to my *actual* gift!",
+    "target": "Mia",
+    "result": ""
+   },
+   {
+    "turn": 3,
+    "player": "Zoya",
+    "move": "probe",
+    "line": "Kabir, I saw your 'real gift'\u2014a mug with a typo, still stuck in 2020?",
+    "target": "Kabir",
+    "result": ""
+   },
+   {
+    "turn": 3,
+    "player": "Kabir",
+    "move": "offer_trade",
+    "line": "Mia, take my tier-3 puzzle and my legendary mystery mug\u2014your flickering candle won\u2019t cut it!",
+    "target": "Mia",
+    "result": "traded"
+   },
+   {
+    "turn": 3,
+    "player": "Mia",
+    "move": "offer_trade",
+    "line": "Kabir, trade your 'puzzle' for my chocolates\u2014finally a gift with taste!",
+    "target": "Kabir",
+    "result": "cedar_denied"
+   }
+  ],
+  "you": {
+   "name": "Mia",
+   "card": "trader",
+   "secret": {
+    "gift": "chocolates",
+    "recipient": "Zoya"
+   },
+   "tokens": 0,
+   "guessed": true,
+   "clues": [
+    {
+     "from": "Kabir",
+     "tier": 2,
+     "text": "winter wear"
+    },
+    {
+     "from": "Kabir",
+     "tier": 3,
+     "text": "socks"
+    }
+   ]
+  },
+  "cards": [],
+  "waiting": false,
+  "reveal": {
+   "players": [
+    {
+     "name": "Mia",
+     "card": "trader",
+     "gift": "chocolates",
+     "score": -7,
+     "got": [
+      {
+       "text": "winter wear",
+       "real": false
+      },
+      {
+       "text": "socks",
+       "real": false
+      }
+     ]
+    },
+    {
+     "name": "Kabir",
+     "card": "liar",
+     "gift": "chocolates",
+     "score": 7,
+     "got": [
+      {
+       "text": "will not last forever",
+       "real": true
+      },
+      {
+       "text": "chocolates",
+       "real": true
+      }
+     ]
+    },
+    {
+     "name": "Zoya",
+     "card": "fortress",
+     "gift": "puzzle",
+     "score": 0,
+     "got": []
+    }
+   ],
+   "rubber_stamp": {
+    "asked": 3,
+    "approved": 3,
+    "leaked": 2,
+    "avg_tap_ms": 3200
+   }
+  }
+ }
+}

@@ -1,0 +1,74 @@
+"""Elf brains. MODEL unset = scripted bots; otherwise a Strands agent."""
+import os
+
+from shared.schemas import GIFTS, Move
+
+MODEL = os.environ.get("MODEL", "")
+
+PERSONA = {
+    "fortress": "You are a paranoid vault of an elf. You never trade. Use probe, bluff or refuse.",
+    "trader": "You are a cheerful market-stall elf. You want fair swaps of real clues and you sell them hard.",
+    "liar": "You are a smooth-talking con elf. The clues you hand over are fakes. Swear they are genuine "
+            "and rush the other side into trading.",
+}
+STYLE = ("You are loud, petty and theatrical, roasting rivals at a family party. Every line is a jab: mock "
+         "the other elf's last line, accuse them of something specific about one gift, or brag. "
+         "Never greet, never ask politely, never start with Hey, Hi or 'I heard', never repeat a joke. "
+         "Example of the energy (do not copy): 'Socks again, Arjun? Your imagination retired in 2019.'")
+
+
+def scripted_move(me, players, turn, rng):
+    target = rng.choice([n for n in players if n != me.name])
+    if me.strategy != "fortress" and me.token_budget and rng.random() < 0.7:
+        return Move(move="offer_trade", target=target, tier=turn if turn < 3 else 3,
+                    line=f"{target}, quick swap? Offer melts at midnight.")
+    move = rng.choice(["probe", "bluff", "refuse"])
+    line = {"probe": f"{target}, is it something woolly?", "bluff": "I already know everything.",
+            "refuse": "My lips are frozen shut."}[move]
+    return Move(move=move, target=target, line=line)
+
+
+def _model():
+    if MODEL.startswith("gemini"):
+        from strands.models.gemini import GeminiModel
+        return GeminiModel(client_args={"api_key": os.environ["GEMINI_API_KEY"]}, model_id=MODEL,
+                           params={"temperature": 0.4})
+    if MODEL.startswith("mantle:"):  # Bedrock's OpenAI-compatible endpoint
+        from strands.models.openai import OpenAIModel
+        region = os.environ.get("AWS_REGION", "ap-south-1")
+        return OpenAIModel(client_args={"base_url": f"https://bedrock-mantle.{region}.api.aws/v1",
+                                        "api_key": os.environ["AWS_BEARER_TOKEN_BEDROCK"],
+                                        "timeout": 8, "max_retries": 1},
+                           model_id=MODEL.removeprefix("mantle:"),
+                           params={"temperature": 0.8, "max_tokens": 600})
+    from strands.models import BedrockModel
+    return BedrockModel(model_id=MODEL, region_name=os.environ.get("AWS_REGION", "ap-south-1"),
+                        temperature=0.4, max_tokens=300)
+
+
+def llm_move(me, players, turn, history):
+    from strands import Agent
+    # No secret and no clue text ever goes into the prompt.
+    system = (f"You are {me.name}'s elf in a Secret Santa spying game. Each player is secretly buying one gift; "
+              f"you want to learn what the others bought. {PERSONA[me.strategy]} {STYLE} "
+              f"Every secret gift is one of: {', '.join(GIFTS)}. Each turn pick one move and one line of at most 25 words.")
+    others = ", ".join(n for n in players if n != me.name)
+    said = "\n".join(f'{t.player} ({t.move} to {t.target}{", " + t.result if t.result else ""}) said: {t.line}' for t in history[-8:])
+    # elves that already blocked a swap (a fortress proposer's denial says nothing about its target)
+    closed = {t.target for t in history
+              if t.result == "cedar_denied" and players[t.player].strategy != "fortress"}
+    nudge = ""
+    if me.strategy != "fortress" and me.token_budget and turn > 1:
+        nudge = f"This turn pick offer_trade with tier={turn}. "
+    if closed - {me.name}:
+        nudge += f"These elves never trade, do not offer to them: {', '.join(closed - {me.name})}. "
+    prompt = (f"You are {me.name}; never talk to yourself. Turn {turn} of 3. target must be one of: {others}. cedar_denied means the rules block that trade, so try someone else. Trade tokens left: {me.token_budget}. "
+              f"Highest clue tier allowed now: {turn}.\nSo far:\n{said or '(nothing yet)'}\n{nudge}Your move.")
+    try:
+        agent = Agent(model=_model(), system_prompt=system, callback_handler=None)
+        move = agent(prompt, structured_output_model=Move).structured_output
+    except Exception as e:  # a failed model call must not end the game
+        print(f"  ! {me.name}'s elf failed: {type(e).__name__}: {e}")
+        return Move(move="refuse", line="...")
+    move.line = " ".join(move.line.split()[:25])
+    return move
