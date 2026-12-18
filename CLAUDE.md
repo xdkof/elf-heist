@@ -4,8 +4,6 @@ Spec: `docs/SPEC.md`. Submissions close Sun Dec 20, midnight IST.
 
 ## Working rules
 - State assumptions, ask when unsure. Minimum code, surgical changes, a check for each step.
-- Never add a `Co-Authored-By` line or Claude attribution to commits or PRs.
-- Reply in English only.
 
 ## Project rules that must not break
 - An elf's prompt never contains its player's exact secret or clue text.
