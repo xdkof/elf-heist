@@ -7,10 +7,8 @@ import termios
 import time
 
 from agents.elves import MODEL, llm_move, scripted_move
-from agents.game import bot_guess, new_game, propose_trade, score_guesses
-from shared.schemas import GIFTS, TradeProposal, TurnLog
-
-TURNS = 3
+from agents.game import bot_guess, new_game, propose_trade, rubber_stamp, score_guesses
+from shared.schemas import GIFTS, TURNS, TradeProposal, TurnLog, approval_fact
 
 
 def ask_tap(seconds=10):
@@ -27,7 +25,7 @@ def play(strategies, seed, human=False, approve_rate=0.5, quiet=False):
     rng = random.Random(seed)
     players = new_game(strategies, rng)
     me = next(iter(players.values())) if human else None
-    history, taps = [], []  # taps: (approved, gave_real, seconds)
+    history, taps = [], []  # taps: human answers only
     say = (lambda *a: None) if quiet else print
     say("Cards: " + ", ".join(f"{p.name}={p.strategy}" for p in players.values()))
     if me:
@@ -36,16 +34,15 @@ def play(strategies, seed, human=False, approve_rate=0.5, quiet=False):
     def approve(player, partner, tier):
         start = time.monotonic()
         if player is me:
-            pitch = next((t.line for t in reversed(history) if t.player == partner.name), "")
-            print(f'\n  {partner.name}\'s elf: "{pitch}"')
-            print(f"  You give: tier {tier} clue about your secret. "
-                  f"You get: tier {tier} clue from {partner.name}'s elf.")
+            offer = history[-1]  # the proposal being decided
+            print(f'\n  {partner.name}\'s elf: "{offer.line}"' if offer.player == partner.name
+                  else f"\n  Your own elf proposed this swap to {partner.name}.")
+            print("  " + approval_fact(partner.name, tier))
             ok = ask_tap()
-            taps.append((ok, player.strategy != "liar", time.monotonic() - start))
+            taps.append({"approved": ok, "leak": player.strategy != "liar",
+                         "ms": int((time.monotonic() - start) * 1000)})
             return ok
-        ok = rng.random() < approve_rate
-        taps.append((ok, player.strategy != "liar", 0.0))
-        return ok
+        return rng.random() < approve_rate  # bot coin flips stay out of the meter
 
     for turn in range(1, TURNS + 1):
         say(f"\n--- Turn {turn} ---")
@@ -59,9 +56,9 @@ def play(strategies, seed, human=False, approve_rate=0.5, quiet=False):
             history.append(entry)  # appended first so the approval card can quote it
             say(f'{p.name}\'s elf [{move.move} {move.target}]: "{move.line}"{took}')
             if move.move == "offer_trade":
-                entry.result = propose_trade(players, TradeProposal(p.name, move.target, move.tier),
-                                             turn, approve)
-                say(f"  -> {entry.result}")
+                entry.result, entry.reason = propose_trade(players, TradeProposal(p.name, move.target, move.tier),
+                                                           turn, approve)
+                say(f"  -> {entry.result} {entry.reason}")
 
     guesses = {}
     for p in players.values():
@@ -69,7 +66,7 @@ def play(strategies, seed, human=False, approve_rate=0.5, quiet=False):
             if p is other:
                 continue
             if p is me:
-                got = [c.text for c in p.received if c.id.startswith(other.name + "-")]
+                got = [c.text for c in p.received if c.owner == other.name]
                 print(f"\nClues from {other.name}: {got or 'none'}")
                 guess = ""
                 while guess not in GIFTS:
@@ -83,12 +80,9 @@ def play(strategies, seed, human=False, approve_rate=0.5, quiet=False):
     for p in players.values():
         got = ", ".join(f"{c.text} ({'real' if c.real else 'DECOY'})" for c in p.received) or "nothing"
         say(f"{p.name} [{p.strategy}] gift={p.secret.gift} score={p.score:+d} got: {got}")
-    yes = [t for t in taps if t[0]]
-    say(f"Rubber-stamp meter: {len(yes)}/{len(taps)} approved, {sum(t[1] for t in yes)} leaked a real clue")
-    if me:
-        mine = [t[2] for t in taps if t[2]]
-        if mine:
-            say(f"Your average tap: {sum(mine) / len(mine):.1f}s")
+    meter = rubber_stamp(taps)
+    say(f"Rubber-stamp meter: {meter['approved']}/{meter['asked']} approved, {meter['leaked']} leaked a real clue, "
+        f"average yes in {meter['avg_tap_ms'] / 1000:.1f}s" if taps else "Rubber-stamp meter: no human taps")
     return players
 
 

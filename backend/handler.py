@@ -1,26 +1,39 @@
 """One Lambda call per action. State is one JSON string, integers only.
 
 Actions (POST body): new, state, turn, tap, guess. All but new need game_id and token.
+new takes an optional integer seed (demo mode): same setup, turn order, scripted moves and bot taps.
+Model lines still vary, and whoever knows the seed can work out every secret.
 """
+import base64
 import json
 import os
 import random
 import secrets
 import time
+import traceback
 from dataclasses import asdict
 
 from agents.elves import MODEL, llm_move, scripted_move
-from agents.game import bot_guess, new_game, propose, score_guesses, settle
-from shared.schemas import GIFTS, TOKEN_BUDGET, Clue, Player, Secret, TradeProposal, TurnLog
+from agents.game import bot_guess, new_game, propose, rubber_stamp, score_guesses, settle
+from shared.schemas import GIFTS, TOKEN_BUDGET, TURNS, approval_fact, Clue, Player, Secret, TradeProposal, TurnLog
 
-TURNS = 3
 TAP_MS = 10_000
 GRACE_MS = 1_000  # network delay after the card's timer runs out
 BOT_APPROVE = 0.5
-rng = random.SystemRandom()
+CORS = {"access-control-allow-origin": "*", "access-control-allow-methods": "POST, OPTIONS",
+        "access-control-allow-headers": "content-type"}
+
+
+def rng_for(seed, label):
+    """Unseeded games are unpredictable. Ids and tokens never come from here."""
+    return random.SystemRandom() if seed is None else random.Random(f"{seed}:{label}")
 
 
 class BadRequest(Exception):
+    pass
+
+
+class Conflict(BadRequest):
     pass
 
 
@@ -79,18 +92,21 @@ def new(body):
     cards, humans = body.get("cards"), body.get("humans", ["Mia"])
     if not isinstance(cards, list) or len(cards) not in (3, 4) or any(c not in list(TOKEN_BUDGET) for c in cards):
         raise BadRequest("cards: 3 or 4 of fortress, trader, liar")
-    players = new_game(cards, rng)
+    seed = body.get("seed")
+    if seed is not None and type(seed) is not int:
+        raise BadRequest("seed: a whole number")
+    players = new_game(cards, rng_for(seed, "new"))
     if not isinstance(humans, list) or not humans or any(h not in list(players) for h in humans):
         raise BadRequest(f"humans: names out of {list(players)}")
-    return {"players": {n: asdict(p) for n, p in players.items()},
+    return {"seed": seed, "players": {n: asdict(p) for n, p in players.items()},
             "tokens": {h: secrets.token_urlsafe(16) for h in humans},
             "turn": 0, "phase": "play", "history": [], "pending": [], "taps": [], "guesses": {}}
 
 
 def finish_trade(state, players, trade, approved):
     proposal = TradeProposal(**trade["proposal"])
-    result = settle(players, proposal, trade["turn"], approved)
-    state["history"][trade["log"]]["result"] = result
+    result, reason = settle(players, proposal, trade["turn"], approved)
+    state["history"][trade["log"]].update(result=result, reason=reason)
 
 
 def expire(state, players):
@@ -118,6 +134,7 @@ def take_turn(state, players):
     state["turn"] += 1
     turn = state["turn"]
     history = [TurnLog(**t) for t in state["history"]]
+    rng = rng_for(state["seed"], turn)
     order = list(players.values())
     rng.shuffle(order)
     for p in order:
@@ -128,8 +145,13 @@ def take_turn(state, players):
         if move.move != "offer_trade":
             continue
         proposal = TradeProposal(p.name, move.target, move.tier)
-        entry.result = propose(players, proposal, turn)
-        state["history"][-1]["result"] = entry.result
+        entry.result, entry.reason = propose(players, proposal, turn)
+        pair = {p.name, move.target}
+        if entry.result == "pending" and any(
+                {t["proposal"]["proposer"], t["proposal"]["target"]} == pair and t["proposal"]["tier"] == move.tier
+                for t in state["pending"]):
+            entry.result = "repeat"  # that swap is already on a card
+        state["history"][-1].update(result=entry.result, reason=entry.reason)
         if entry.result != "pending":
             continue
         trade = {"id": secrets.token_hex(4), "turn": turn, "log": len(history) - 1,
@@ -172,6 +194,7 @@ def advance(state, players):
     if state["phase"] == "play" and state["turn"] == TURNS and not state["pending"]:
         state["phase"] = "guess"
     if state["phase"] == "guess" and set(state["guesses"]) == set(state["tokens"]):
+        rng = rng_for(state["seed"], "guess")
         picks = {(me, other): g for me, mine in state["guesses"].items() for other, g in mine.items()}
         for me in players.values():
             if me.name not in state["tokens"]:
@@ -186,32 +209,31 @@ def view(game_id, state, me):
     """What one player may see. Secrets, cards, real/decoy and scores stay hidden until the reveal."""
     players = load_players(state)
     mine = players[me]
-    partner_line = lambda name: next((t["line"] for t in reversed(state["history"]) if t["player"] == name), "")
     cards = []
     for t in state["pending"]:
         if me in t["taps"] and t["taps"][me] is None:
             a, b = t["proposal"]["proposer"], t["proposal"]["target"]
             partner, tier = b if me == a else a, t["proposal"]["tier"]
+            pitch = (state["history"][t["log"]]["line"] if a == partner
+                     else f"Your own elf proposed this swap to {partner}.")
             cards.append({
-                "trade_id": t["id"], "partner": partner, "pitch": partner_line(partner),
-                "fact": f"You give: tier {tier} clue about your secret. "
-                        f"You get: tier {tier} clue from {partner}'s elf.",
+                "trade_id": t["id"], "partner": partner, "pitch": pitch,
+                "fact": approval_fact(partner, tier),
                 "ms_left": max(0, t["deadline_ms"] - now_ms())})
     out = {"game_id": game_id, "phase": state["phase"], "turn": state["turn"], "turns": TURNS,
-           "players": list(players), "gifts": list(GIFTS), "history": state["history"],
+           "players": list(players), "gifts": list(GIFTS),
+           # a denial reason can name a hidden card, so only the two elves involved see it
+           "history": [t if me in (t["player"], t["target"]) else {**t, "reason": ""} for t in state["history"]],
            "you": {"name": me, "card": mine.strategy, "secret": asdict(mine.secret),
                    "tokens": mine.token_budget, "guessed": me in state["guesses"],
-                   "clues": [{"from": c.id.split("-")[0], "tier": c.tier, "text": c.text} for c in mine.received]},
+                   "clues": [{"from": c.owner, "tier": c.tier, "text": c.text} for c in mine.received]},
            "cards": cards, "waiting": bool(state["pending"])}
     if state["phase"] == "reveal":
-        yes = [t for t in state["taps"] if t["approved"]]
         out["reveal"] = {
             "players": [{"name": p.name, "card": p.strategy, "gift": p.secret.gift, "score": p.score,
                          "got": [{"text": c.text, "real": c.real} for c in p.received]}
                         for p in players.values()],
-            "rubber_stamp": {"asked": len(state["taps"]), "approved": len(yes),
-                             "leaked": sum(t["leak"] for t in yes),
-                             "avg_tap_ms": sum(t["ms"] for t in yes) // len(yes) if yes else 0}}
+            "rubber_stamp": rubber_stamp(state["taps"])}
     return out
 
 
@@ -221,6 +243,15 @@ def handle(body):
         game_id, state = secrets.token_urlsafe(8), new(body)
         store.save(game_id, 0, json.dumps(state))
         return {"game_id": game_id, "tokens": state["tokens"]}
+    try:
+        return play(action, body)
+    except Conflict:
+        if action == "turn":
+            raise  # another tab is already running it, and a rerun would repeat the model calls
+        return play(action, body)  # nothing was saved, so reload and apply again, once
+
+
+def play(action, body):
     game_id, token = str(body.get("game_id", "")), body.get("token")
     found = game_id and store.load(game_id)
     if not found:
@@ -237,7 +268,7 @@ def handle(body):
         state["players"] = {n: asdict(p) for n, p in players.items()}
         new_text = json.dumps(state)
         if new_text != text and not store.save(game_id, version, new_text):
-            raise BadRequest("busy, try again")
+            raise Conflict("busy, try again")
 
     expire(state, players)
     if action == "turn":
@@ -253,11 +284,23 @@ def handle(body):
 
 
 def lambda_handler(event, context):
+    method = event.get("httpMethod") or event.get("requestContext", {}).get("http", {}).get("method")
+    if method == "OPTIONS":
+        return {"statusCode": 204, "headers": CORS, "body": ""}
     try:
-        body = json.loads(event.get("body") or "{}")
+        try:
+            raw = event.get("body") or "{}"
+            if event.get("isBase64Encoded"):
+                raw = base64.b64decode(raw, validate=True).decode()
+            body = json.loads(raw)
+        except ValueError:
+            raise BadRequest("bad request body")
         if not isinstance(body, dict):
             raise BadRequest("body must be a JSON object")
         status, out = 200, handle(body)
-    except (BadRequest, json.JSONDecodeError) as e:
+    except BadRequest as e:
         status, out = 400, {"error": str(e)}
-    return {"statusCode": status, "headers": {"content-type": "application/json"}, "body": json.dumps(out)}
+    except Exception:
+        traceback.print_exc()  # reaches CloudWatch; the caller gets no details
+        status, out = 500, {"error": "internal error"}
+    return {"statusCode": status, "headers": {"content-type": "application/json", **CORS}, "body": json.dumps(out)}

@@ -19,6 +19,12 @@ TOKEN_BUDGET = {"fortress": 2, "trader": 2, "liar": 2}
 # (i_gave_real, they_gave_real) -> my points
 PAYOFF = {(True, True): 1, (True, False): -2, (False, True): 2, (False, False): -1}
 GUESS_POINTS = 3
+TURNS = 3
+
+
+def approval_fact(partner, tier):
+    """The approval card's factual line. Written by the system, never by an elf."""
+    return f"You give: tier {tier} clue about your secret. You get: tier {tier} clue from {partner}'s elf."
 
 
 @dataclass
@@ -27,6 +33,7 @@ class Clue:
     tier: int
     text: str
     real: bool
+    owner: str = ""  # whose secret this clue is about; last and optional so older calls still work
 
 
 @dataclass
@@ -67,4 +74,5 @@ class TurnLog:
     move: str
     line: str
     target: str = ""
-    result: str = ""  # "", "cedar_denied", "player_denied", "traded", "repeat"
+    result: str = ""  # "", "invalid_move", "cedar_denied", "player_denied", "traded", "repeat", "pending"
+    reason: str = ""  # Cedar @id of every rule that denied, comma separated

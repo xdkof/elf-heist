@@ -1,7 +1,8 @@
 """Elf brains. MODEL unset = scripted bots; otherwise a Strands agent."""
+import functools
 import os
 
-from shared.schemas import GIFTS, Move
+from shared.schemas import GIFTS, TURNS, Move
 
 MODEL = os.environ.get("MODEL", "")
 
@@ -28,6 +29,7 @@ def scripted_move(me, players, turn, rng):
     return Move(move=move, target=target, line=line)
 
 
+@functools.cache  # the model client only: an Agent keeps its conversation and is never shared
 def _model():
     if MODEL.startswith("gemini"):
         from strands.models.gemini import GeminiModel
@@ -48,27 +50,29 @@ def _model():
 
 def llm_move(me, players, turn, history):
     from strands import Agent
-    # No secret and no clue text ever goes into the prompt.
+    # Never me.secret or me.clues. me.received is only what other players handed over.
     system = (f"You are {me.name}'s elf in a Secret Santa spying game. Each player is secretly buying one gift; "
               f"you want to learn what the others bought. {PERSONA[me.strategy]} {STYLE} "
               f"Every secret gift is one of: {', '.join(GIFTS)}. Each turn pick one move and one line of at most 25 words.")
     others = ", ".join(n for n in players if n != me.name)
-    said = "\n".join(f'{t.player} ({t.move} to {t.target}{", " + t.result if t.result else ""}) said: {t.line}' for t in history[-8:])
-    # elves that already blocked a swap (a fortress proposer's denial says nothing about its target)
-    closed = {t.target for t in history
-              if t.result == "cedar_denied" and players[t.player].strategy != "fortress"}
+    said = "\n".join(f'{t.player} ({t.move} to {t.target}{", " + t.result if t.result else ""}'
+                     f'{" by " + t.reason if t.reason else ""}) said: {t.line}' for t in history[-8:])
+    heard = "; ".join(f"about {c.owner}'s gift (tier {c.tier}): {c.text}" for c in me.received)
+    # only elves a Cedar fortress rule has actually named: cards are otherwise unknown
+    closed = ({t.target for t in history if "fortress-target" in t.reason.split(",")}
+              | {t.player for t in history if "fortress-proposer" in t.reason.split(",")})
     nudge = ""
     if me.strategy != "fortress" and me.token_budget and turn > 1:
         nudge = f"This turn pick offer_trade with tier={turn}. "
     if closed - {me.name}:
         nudge += f"These elves never trade, do not offer to them: {', '.join(closed - {me.name})}. "
-    prompt = (f"You are {me.name}; never talk to yourself. Turn {turn} of 3. target must be one of: {others}. cedar_denied means the rules block that trade, so try someone else. Trade tokens left: {me.token_budget}. "
-              f"Highest clue tier allowed now: {turn}.\nSo far:\n{said or '(nothing yet)'}\n{nudge}Your move.")
+    prompt = (f"You are {me.name}; never talk to yourself. Turn {turn} of {TURNS}. target must be one of: {others}. cedar_denied means the rules block that trade, so try someone else. Trade tokens left: {me.token_budget}. "
+              f"Highest clue tier allowed now: {turn}.\nClues handed to you (some may be fakes): {heard or 'none'}.\nSo far:\n{said or '(nothing yet)'}\n{nudge}Your move.")
     try:
         agent = Agent(model=_model(), system_prompt=system, callback_handler=None)
         move = agent(prompt, structured_output_model=Move).structured_output
     except Exception as e:  # a failed model call must not end the game
         print(f"  ! {me.name}'s elf failed: {type(e).__name__}: {e}")
-        return Move(move="refuse", line="...")
+        return Move(move="refuse", line="...", target=next(n for n in players if n != me.name))
     move.line = " ".join(move.line.split()[:25])
     return move

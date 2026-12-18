@@ -9,7 +9,7 @@ from backend.handler import lambda_handler
 class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         # a JSON content type forces a preflight, so other websites cannot post here
-        if self.headers.get("content-type") != "application/json":
+        if self.headers.get_content_type() != "application/json":
             return self.send_error(415)
         size = min(int(self.headers.get("content-length") or 0), 10_000)
         out = lambda_handler({"body": self.rfile.read(size).decode(errors="replace")}, None)
@@ -20,6 +20,8 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+
+ThreadingHTTPServer.allow_reuse_address = True
 
 if __name__ == "__main__":
     root = Path(__file__).parent.parent / "frontend"

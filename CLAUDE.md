@@ -13,7 +13,20 @@ Spec: `docs/SPEC.md`. Submissions close Sun Dec 20, midnight IST.
 - Numbers Cedar sees are integers. The approval card's factual line is written by the system.
 - Never commit keys. No public endpoint left running.
 
+## Team Ownership & Contract Rules
+| Directory | Owner |
+| --- | --- |
+| `agents/`, `shared/` | Person 1 |
+| `policies/`, `backend/` | Person 2 |
+| `frontend/` | Person 3 |
+| `infra/`, `docs/` | Person 4 |
+
+- Do not edit files outside the current task's lane without asking.
+- `shared/schemas.py` and `frontend/sample_state.json` are additive-only contracts: never rename or remove an existing field.
+- The HTTP contract is in `docs/API.md`.
+
 ## Run
+    make test | make local | make build
     python -m agents.sim_cli              # scripted elves, no credentials needed
     python -m agents.sim_cli --human      # you play Mia, 10 s approval
     python -m agents.sim_cli --tune 5000  # average score per strategy
@@ -25,7 +38,8 @@ Spec: `docs/SPEC.md`. Submissions close Sun Dec 20, midnight IST.
 
 API: POST JSON {"action": new|state|turn|tap|guess}; see backend/handler.py and frontend/sample_state.json.
 Rebuild before every deploy. Lambda: python3.12, x86_64, timeout 29 s (the 3 s default fails every turn), 1024 MB.
-After deploying, run `python infra/smoke.py <url>` against the real table. A browser on another origin needs CORS on the URL.
+After deploying, run `python infra/smoke.py <url>` against the real table. The handler sends CORS headers itself: do not also enable CORS on the Function URL or API Gateway.
+`new` takes an optional integer `seed` for a repeatable demo (model lines still vary).
 There is no spectator view: each tab is one player, and only one tab should start turns.
 Lambda env: MODEL, TABLE (DynamoDB, string key `id`), AWS_BEARER_TOKEN_BEDROCK.
 

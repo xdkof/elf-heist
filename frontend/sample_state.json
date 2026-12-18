@@ -26,7 +26,8 @@
     "move": "probe",
     "line": "Kabir, I see you\u2019re going for the *socks* again\u2014still trying to look fancy in 2024?",
     "target": "Kabir",
-    "result": ""
+    "result": "",
+    "reason": ""
    },
    {
     "turn": 1,
@@ -34,7 +35,8 @@
     "move": "probe",
     "line": "Mia, I heard you\u2019re stuck with the same old book this year\u2014still pretending you read it?",
     "target": "Mia",
-    "result": ""
+    "result": "",
+    "reason": ""
    },
    {
     "turn": 1,
@@ -42,7 +44,8 @@
     "move": "bluff",
     "line": "Zoya, I bet you're sweating over that plant you got\u2014probably won\u2019t even survive a week!",
     "target": "Zoya",
-    "result": ""
+    "result": "",
+    "reason": ""
    },
    {
     "turn": 2,
@@ -50,7 +53,8 @@
     "move": "offer_trade",
     "line": "Mia, let's trade\u2014your overused book for my *real* gift, and I promise it's not socks!",
     "target": "Mia",
-    "result": "pending"
+    "result": "pending",
+    "reason": ""
    },
    {
     "turn": 2,
@@ -58,7 +62,8 @@
     "move": "offer_trade",
     "line": "Zoya, swap your sad plant for my *luxurious* candle\u2014flame on, darling.",
     "target": "Zoya",
-    "result": "cedar_denied"
+    "result": "cedar_denied",
+    "reason": "fortress-target"
    },
    {
     "turn": 2,
@@ -66,7 +71,8 @@
     "move": "bluff",
     "line": "Mia, I bet your *candle* is nothing but a cheap flicker compared to my *actual* gift!",
     "target": "Mia",
-    "result": ""
+    "result": "",
+    "reason": ""
    }
   ],
   "you": {
@@ -118,7 +124,8 @@
     "move": "probe",
     "line": "Kabir, I see you\u2019re going for the *socks* again\u2014still trying to look fancy in 2024?",
     "target": "Kabir",
-    "result": ""
+    "result": "",
+    "reason": ""
    },
    {
     "turn": 1,
@@ -126,7 +133,8 @@
     "move": "probe",
     "line": "Mia, I heard you\u2019re stuck with the same old book this year\u2014still pretending you read it?",
     "target": "Mia",
-    "result": ""
+    "result": "",
+    "reason": ""
    },
    {
     "turn": 1,
@@ -134,7 +142,8 @@
     "move": "bluff",
     "line": "Zoya, I bet you're sweating over that plant you got\u2014probably won\u2019t even survive a week!",
     "target": "Zoya",
-    "result": ""
+    "result": "",
+    "reason": ""
    },
    {
     "turn": 2,
@@ -142,7 +151,8 @@
     "move": "offer_trade",
     "line": "Mia, let's trade\u2014your overused book for my *real* gift, and I promise it's not socks!",
     "target": "Mia",
-    "result": "traded"
+    "result": "traded",
+    "reason": ""
    },
    {
     "turn": 2,
@@ -150,7 +160,8 @@
     "move": "offer_trade",
     "line": "Zoya, swap your sad plant for my *luxurious* candle\u2014flame on, darling.",
     "target": "Zoya",
-    "result": "cedar_denied"
+    "result": "cedar_denied",
+    "reason": "fortress-target"
    },
    {
     "turn": 2,
@@ -158,7 +169,8 @@
     "move": "bluff",
     "line": "Mia, I bet your *candle* is nothing but a cheap flicker compared to my *actual* gift!",
     "target": "Mia",
-    "result": ""
+    "result": "",
+    "reason": ""
    },
    {
     "turn": 3,
@@ -166,7 +178,8 @@
     "move": "probe",
     "line": "Kabir, I saw your 'real gift'\u2014a mug with a typo, still stuck in 2020?",
     "target": "Kabir",
-    "result": ""
+    "result": "",
+    "reason": ""
    },
    {
     "turn": 3,
@@ -174,7 +187,8 @@
     "move": "offer_trade",
     "line": "Mia, take my tier-3 puzzle and my legendary mystery mug\u2014your flickering candle won\u2019t cut it!",
     "target": "Mia",
-    "result": "traded"
+    "result": "traded",
+    "reason": ""
    },
    {
     "turn": 3,
@@ -182,7 +196,8 @@
     "move": "offer_trade",
     "line": "Kabir, trade your 'puzzle' for my chocolates\u2014finally a gift with taste!",
     "target": "Kabir",
-    "result": "cedar_denied"
+    "result": "cedar_denied",
+    "reason": ""
    }
   ],
   "you": {

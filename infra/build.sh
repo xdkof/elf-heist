@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")/.."
 rm -rf build
 mkdir -p build/pkg
-.venv/bin/pip install -q --target build/pkg --python-version 3.12 --implementation cp \
+"${PIP:-.venv/bin/pip}" install -q --target build/pkg --python-version 3.12 --implementation cp \
   --platform manylinux2014_x86_64 --platform manylinux_2_28_x86_64 --only-binary=:all: \
   'strands-agents[openai]==1.70.0' cedarpy==4.12.2
 rm -rf build/pkg/boto3 build/pkg/botocore build/pkg/s3transfer
