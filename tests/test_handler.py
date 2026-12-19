@@ -10,7 +10,7 @@ from shared.schemas import Move
 
 assert not elves.MODEL, "unset MODEL: this test uses scripted moves"
 # everyone offers Kabir (Kabir offers Mia), so there is always a card for Mia
-handler.scripted_move = lambda me, players, turn, rng: Move(
+handler.scripted_move = lambda me, players, turn, rng, nudge=None: Move(
     move="offer_trade", target="Mia" if me.name == "Kabir" else "Kabir", tier=turn, line="swap")
 handler.BOT_APPROVE = 1.0
 
@@ -98,6 +98,36 @@ tries.clear()
 call(400, action="turn", **auth)  # a turn is never rerun
 assert len(tries) == 1
 handler.store.save = real_save
+
+# a nudge is used by the next turn only, and survives being sent while a turn is running
+made = call(action="new", cards=["trader", "liar", "fortress"])
+auth = {"game_id": made["game_id"], "token": made["tokens"]["Mia"]}
+call(400, action="nudge", nudge="dance", **auth)
+call(400, action="nudge", nudge=["push"], **auth)
+stub, seen = handler.scripted_move, []
+
+
+def spy(me, players, turn, rng, nudge=None):
+    if me.name == "Mia":
+        seen.append(nudge)
+        if turn == 2:
+            call(action="nudge", nudge="push", **auth)  # arrives mid-turn
+    return Move(move="refuse", target="Kabir" if me.name != "Kabir" else "Mia", line="no")
+
+
+handler.scripted_move = spy
+call(action="nudge", nudge="bluff", **auth)
+call(action="nudge", nudge="deflect", **auth)  # the last tap wins
+for _ in range(3):
+    call(action="turn", **auth)
+assert seen == ["deflect", None, "push"]
+call(400, action="nudge", nudge="push", **auth)  # the game has moved on to guessing
+handler.scripted_move = stub
+
+players = handler.new_game(["trader", "liar", "fortress"], handler.random.Random(1))
+for name, move in (("bluff", "bluff"), ("deflect", "refuse"), ("push", "offer_trade")):
+    assert elves.scripted_move(players["Mia"], players, 1, handler.random.Random(1), name).move == move
+assert elves.scripted_move(players["Zoya"], players, 1, handler.random.Random(1), "push").move == "probe"
 
 raw = json.dumps({"action": "state", **auth}).encode()
 out = handler.lambda_handler({"body": base64.b64encode(raw).decode(), "isBase64Encoded": True}, None)

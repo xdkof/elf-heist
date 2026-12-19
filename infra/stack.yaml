@@ -1,0 +1,75 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Parameters:
+  Bucket: {Type: String}
+  PackageKey: {Type: String}
+  Token: {Type: String, NoEcho: true, MinLength: 1}
+  Email: {Type: String}
+Resources:
+  Games:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: id, AttributeType: S}]
+      KeySchema: [{AttributeName: id, KeyType: HASH}]
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: GameState
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem]
+                Resource: !GetAtt Games.Arn
+  Game:
+    Type: AWS::Lambda::Function
+    Properties:
+      Code: {S3Bucket: !Ref Bucket, S3Key: !Ref PackageKey}
+      Role: !GetAtt Role.Arn
+      Handler: backend.handler.lambda_handler
+      Runtime: python3.12
+      Architectures: [x86_64]
+      MemorySize: 1024
+      Timeout: 29
+      Environment:
+        Variables:
+          TABLE: !Ref Games
+          MODEL: mantle:qwen.qwen3-32b
+          AWS_BEARER_TOKEN_BEDROCK: !Ref Token
+  Endpoint:
+    Type: AWS::Lambda::Url
+    Properties:
+      AuthType: AWS_IAM
+      TargetFunctionArn: !GetAtt Game.Arn
+  Budget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: {Amount: 10, Unit: USD}
+      NotificationsWithSubscribers:
+        - Notification:
+            ComparisonOperator: GREATER_THAN
+            NotificationType: ACTUAL
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref Email
+Outputs:
+  Url:
+    Value: !GetAtt Endpoint.FunctionUrl
+  FunctionArn:
+    Value: !GetAtt Game.Arn
+  Table:
+    Value: !Ref Games
