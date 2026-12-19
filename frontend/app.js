@@ -26,6 +26,7 @@ const S = {
   nudge: null,
   nudgeTurn: null,
   peek: false,
+  help: false,
   startCard: 'trader',
   guesses: {},
   busyTurn: false,
@@ -198,9 +199,31 @@ function hdr(title, turnChip) {
     h('div', { class: 'hud', style: 'right:36px' },
       turnChip ? h('span', { class: 'tg', style: 'background:#FFD36B;color:#3A2A05' }, turnChip) : null,
       h('button', { class: 'bt o', 'aria-label': 'Switch to ' + (S.theme === 'day' ? 'night' : 'day') + ' theme', onclick: toggleTheme }, S.theme === 'day' ? 'NIGHT' : 'DAY'),
+      h('button', { class: 'bt o', 'aria-pressed': String(S.help), onclick: () => { S.help = !S.help; draw(); } }, S.help ? 'BACK' : 'HOW TO PLAY'),
       S.game ? h('button', { class: 'bt o', onclick: leave }, 'QUIT') : null),
     h('div', { class: 'ab', style: 'left:0;right:0;top:52px;text-align:center;z-index:3;pointer-events:none' }, h('h1', { class: 'rib', style: 'margin:0' }, title)),
   ];
+}
+
+const RULES = [
+  ['THE GOAL', ['Everyone is secretly buying one gift. Find out what the others bought and keep yours hidden. Highest score wins.',
+    'You are Mia. Your elf talks and bargains for you against two rival elves.']],
+  ['A TURN', ['There are 3 turns. Each elf says one line and makes one move: probe, bluff, offer a swap or refuse.',
+    'Before a turn you can nudge your elf: BLUFF, DEFLECT or PUSH. It works for the next turn only.']],
+  ['SWAPPING CLUES', ['A swap trades one clue each. Tier 1 is vague, tier 2 is narrower, tier 3 is the gift itself. A turn only allows its own tier or lower.',
+    'Cedar, the rule checker, blocks swaps that are not allowed. For example, nobody can trade with a Fortress, and each elf has 2 trade tokens.',
+    'If a swap is allowed, you get a card. You have 10 seconds to APPROVE or DENY. No tap means deny.',
+    'The top of the card is the rival trying to persuade you. SYSTEM SAYS is the plain fact of what you give and get.']],
+  ['STRATEGY CARDS', ['Trader: swaps real clues.', 'Liar: hands over fake clues (decoys) that look real.', 'Fortress: never trades.']],
+  ['SWAP POINTS', ['Both give real: +1 each.', 'You give real, they give a decoy: you -2, they +2.',
+    'You give a decoy, they give real: you +2, they -2.', 'Both give decoys: -1 each.']],
+  ['THE END', ['Guess each rival\'s gift. A right guess is +3. If anyone guesses yours, you lose 3.',
+    'The reveal shows which clues were fake and how often you said yes.']],
+];
+function screenHelp() {
+  return [...hdr('HOW TO PLAY', ''), h('div', { class: 'ct' }, h('div', { class: 'rules' }, RULES.map(([title, lines]) =>
+    pn(title, lines.map((t) => h('p', {}, t)), { tab: '#2E7D4F' }))),
+    h('div', { style: 'text-align:center;margin-top:28px' }, h('button', { class: 'bt g', onclick: () => { S.help = false; draw(); } }, S.game ? 'BACK TO THE GAME' : 'GOT IT')))];
 }
 
 function screenStart() {
@@ -386,13 +409,15 @@ function screenReveal(v) {
 /* ---------- draw ---------- */
 function draw() {
   const v = S.view;
-  const key = JSON.stringify([v && { ...v, cards: (v.cards || []).map((c) => ({ ...c, ms_left: 0 })) }, S.theme, S.nudge, S.peek, S.busyTurn, S.tapping, S.err, !!S.game, S.startCard, S.guesses]);
+  const key = JSON.stringify([v && { ...v, cards: (v.cards || []).map((c) => ({ ...c, ms_left: 0 })) }, S.theme, S.nudge, S.peek, S.busyTurn, S.tapping, S.help, S.err, !!S.game, S.startCard, S.guesses]);
   if (key === S.key) return;
   S.key = key;
   root.dataset.theme = S.theme;
   if (S.fxTheme !== S.theme) { S.fxTheme = S.theme; fx.replaceChildren(...buildFx()); }
   let ui;
-  if (!S.game || !v) ui = screenStart();
+  // an open trade card is on a timer, so it always wins over the rules
+  if (S.help && !(v && v.phase === 'play' && v.cards && v.cards.length)) ui = screenHelp();
+  else if (!S.game || !v) ui = screenStart();
   else if (v.phase === 'reveal') ui = screenReveal(v);
   else if (v.phase === 'guess') ui = screenGuess(v);
   else if (v.cards && v.cards.length) ui = screenTrade(v);
