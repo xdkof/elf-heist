@@ -1,10 +1,10 @@
 'use strict';
 /* Elf Heist web screen. Plain JS, no build step. API contract: docs/API.md.
    Open http://127.0.0.1:8000/ after `make local`.
-   Options in the page URL: ?api=<function url>  ?seed=<integer>  ?theme=day|night */
+   Options in the page URL: ?seed=<integer>  ?theme=day|night */
 
 const qs = new URLSearchParams(location.search);
-const API = qs.get('api') || '/';
+const API = '/';
 const SEED = /^\d+$/.test(qs.get('seed') || '') ? Number(qs.get('seed')) : null;
 const SAVE = 'elf-heist-session';
 const root = document.getElementById('r');
@@ -126,7 +126,8 @@ async function refresh() {
 /* ---------- actions ---------- */
 async function newGame() {
   try {
-    const rest = ['trader', 'liar', 'fortress'].filter((c) => c !== S.startCard).sort(() => Math.random() - 0.5);
+    const rest = ['trader', 'liar', 'fortress'].filter((c) => c !== S.startCard);
+    if (SEED == null) rest.sort(() => Math.random() - 0.5); // a seed must give the same seats every time
     const body = { cards: [S.startCard, ...rest] };
     if (SEED != null) body.seed = SEED;
     const j = await call('new', body);
@@ -262,7 +263,7 @@ function screenLive(v) {
     h('div', { class: 'nm', style: 'font-size:22px;margin-bottom:10px' }, S.peek ? `${y.secret.gift} for ${y.secret.recipient}` : '?????? for ????'),
     h('button', { class: 'bt o', 'aria-pressed': String(S.peek), onclick: () => { S.peek = !S.peek; draw(); } }, S.peek ? 'HIDE' : 'PEEK'),
     h('div', { class: 'l2' }, 'Nudge · next turn'),
-    h('div', { class: 'col', style: 'gap:12px' }, NUDGES.map((n) => h('button', { class: 'bt ' + (S.nudge === n ? 'sel' : n === 'bluff' ? '' : 'o'), disabled: !inPlay, 'aria-pressed': String(S.nudge === n), onclick: () => sendNudge(n) }, upper(n)))),
+    h('div', { class: 'col', style: 'gap:12px' }, NUDGES.map((n) => h('button', { class: 'bt ' + (S.nudge === n ? 'sel' : 'o'), disabled: !inPlay, 'aria-pressed': String(S.nudge === n), onclick: () => sendNudge(n) }, upper(n)))),
   ], { tab: '#2E7D4F' });
 
   const elves = h('div', { class: 'el3', style: `grid-template-columns:repeat(${v.players.length},1fr)` }, v.players.map((p, i) => {
