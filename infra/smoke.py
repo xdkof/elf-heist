@@ -8,6 +8,9 @@ URL = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000/"
 
 def call(**body):
     req = urllib.request.Request(URL, json.dumps(body).encode(), {"content-type": "application/json"})
+    if ".lambda-url." in URL:
+        from signed import request
+        req = request(URL, req.data)
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.load(r)
 
