@@ -17,7 +17,8 @@ GIFTS = {
 }
 TOKEN_BUDGET = {"fortress": 2, "trader": 2, "liar": 2}
 # (i_gave_real, they_gave_real) -> my points
-PAYOFF = {(True, True): 1, (True, False): -2, (False, True): 2, (False, False): -1}
+# all zero: swaps only move clues and points come from guessing (swap points made the Liar run away)
+PAYOFF = {(True, True): 0, (True, False): 0, (False, True): 0, (False, False): 0}
 GUESS_POINTS = 3
 TURNS = 3
 
@@ -76,3 +77,4 @@ class TurnLog:
     target: str = ""
     result: str = ""  # "", "invalid_move", "cedar_denied", "player_denied", "traded", "repeat", "pending"
     reason: str = ""  # Cedar @id of every rule that denied, comma separated
+    denied_by: str = ""  # for player_denied: who said no, or "timeout"

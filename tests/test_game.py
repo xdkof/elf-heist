@@ -36,13 +36,13 @@ assert trade("Kabir", 2, 1) == "cedar_denied"  # tier too high for turn 1
 assert cedar_allows("execute_trade", mia, kabir, 1, 1, approved=False) == (False, "needs-approval")
 assert trade("Kabir", 1, 1, no) == "player_denied" and not mia.received and mia.score == 0
 assert trade("Kabir", 1, 1) == "traded"
-assert (mia.score, kabir.score) == (-2, 2)  # real for decoy
+assert (mia.score, kabir.score) == (0, 0)  # a swap itself scores nothing
 assert mia.received[0].real is False and kabir.received[0].real is True
 assert trade("Kabir", 1, 2) == "repeat"
 assert trade("Kabir", 2, 2) == "traded"
 assert trade("Kabir", 3, 3) == "cedar_denied"  # out of tokens
 score_guesses(p, {("Kabir", "Mia"): mia.secret.gift, ("Zoya", "Mia"): mia.secret.gift})
-assert mia.score == -7 and zoya.score == 3  # cracked once, however many guessed it
+assert mia.score == -3 and zoya.score == 3  # cracked once, however many guessed it
 
 for seed in range(200):  # recipients are a derangement
     g = new_game(["trader", "liar", "fortress", "trader"], random.Random(seed))

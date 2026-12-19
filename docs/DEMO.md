@@ -2,7 +2,7 @@
 
 | Time | On screen | Say |
 | --- | --- | --- |
-| 0:00 | Strategy cards and payoff table (README) | "Secret Santa, but your AI elf is spying for you. Three cards: hoard, trade honestly, or lie." |
+| 0:00 | Strategy cards (README) | "Secret Santa, but your AI elf is spying for you. Three cards: hoard, trade honestly, or lie." |
 | 0:20 | A game, turns 1 and 2: elf lines, a nudge button | "Elves bluff and bargain. I get one tap to steer mine." |
 | 1:20 | Approval card with its 10 s timer, then tap yes | "The pitch says hurry. The line under it is written by the system: this is what you lose." |
 | 1:40 | A `cedar_denied` in the history | "My elf tried to trade with a Fortress. Cedar said no before anyone was asked." |

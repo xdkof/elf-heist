@@ -33,6 +33,8 @@ def play(strategies, seed, human=False, approve_rate=0.5, quiet=False):
 
     def approve(player, partner, tier):
         start = time.monotonic()
+        if player is not me and history[-1].player == player.name:
+            return True  # a bot never refuses its own offer
         if player is me:
             offer = history[-1]  # the proposal being decided
             print(f'\n  {partner.name}\'s elf: "{offer.line}"' if offer.player == partner.name

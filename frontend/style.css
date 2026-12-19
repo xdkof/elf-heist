@@ -1,6 +1,6 @@
 /* Elf Heist web screen. Pixel art, night and day themes. Sprites live in sprites.css. */
-.r[data-theme="night"]{--sk1:#1E1B4B;--sk2:#4B3F8C;--hill:#3A3377;--snow:#DCE4FF;--snow2:#B9C6F0;--pn:#2A2552;--tx:#F6F2FF;--mu:#BDB6E6;--orb:#FFF4CF;--orb2:#E3D3A0;--win:#FFD36B;--wire:#7E6FC0}
-.r[data-theme="day"]{--sk1:#9CC4F2;--sk2:#EAF3FF;--hill:#C7D8F5;--snow:#FFFFFF;--snow2:#D9E5FA;--pn:#FFF9EC;--tx:#2B2A55;--mu:#5D5B88;--orb:#FFD76A;--orb2:#F0B93C;--win:#FFE7A0;--wire:#8E2234}
+.r[data-theme="night"]{--sk1:#1E1B4B;--sk2:#4B3F8C;--hill:#3A3377;--snow:#DCE4FF;--snow2:#B9C6F0;--pn:#2A2552;--tx:#F6F2FF;--mu:#BDB6E6;--orb:#FFF4CF;--orb2:#E3D3A0;--win:#FFD36B;--wire:#7E6FC0;--sys:#7FD6CF;--focus:#FFD36B}
+.r[data-theme="day"]{--sk1:#9CC4F2;--sk2:#EAF3FF;--hill:#C7D8F5;--snow:#FFFFFF;--snow2:#D9E5FA;--pn:#FFF9EC;--tx:#2B2A55;--mu:#5D5B88;--orb:#FFD76A;--orb2:#F0B93C;--win:#FFE7A0;--wire:#8E2234;--sys:#14605A;--focus:#2B2A55}
 html,body{margin:0;min-height:100%}
 .r{position:relative;overflow:hidden;min-height:100vh;background:linear-gradient(var(--sk1),var(--sk2));color:var(--tx);font:18px/1.3 system-ui,sans-serif}
 .r *{box-sizing:border-box}
@@ -16,7 +16,7 @@ html,body{margin:0;min-height:100%}
 .tg.ok{background:#E3F4E6;color:#1F5A3A}.tg.no{background:#C4344A;color:#fff;animation:shk 2.4s steps(1) infinite}.tg.pe{color:var(--mu);box-shadow:inset 0 0 0 2px var(--mu)}
 .bub{position:relative;background:#FFFDF6;color:#2B2A55;padding:10px 12px;font-size:14px;line-height:1.3;min-height:120px;text-align:left;box-shadow:0 -3px 0 0 #2B2A55,0 3px 0 0 #2B2A55,-3px 0 0 0 #2B2A55,3px 0 0 0 #2B2A55}
 .bub:after{content:"";position:absolute;left:50%;bottom:-12px;margin-left:-6px;width:12px;height:6px;background:#FFFDF6;box-shadow:-3px 0 0 #2B2A55,3px 0 0 #2B2A55,0 3px 0 #2B2A55}
-.sys{padding:10px 12px;background:#0000001f;box-shadow:inset 0 0 0 2px #7FD6CF;font-size:15px}.sys b{display:block;color:#7FD6CF;font-size:12px;letter-spacing:1px;margin-bottom:2px}
+.sys{padding:10px 12px;background:#0000001f;box-shadow:inset 0 0 0 2px var(--sys);font-size:15px}.sys b{display:block;color:var(--sys);font-size:12px;letter-spacing:1px;margin-bottom:2px}
 .tm{display:flex;gap:4px;margin:6px 0}.tm i{width:20px;height:16px;background:#0000002a;box-shadow:inset 0 0 0 2px var(--mu)}.tm i.on{background:#C4344A;box-shadow:none}.tm i.cur{animation:bl .8s steps(1) infinite}
 .el3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.el3>div{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}.el3 .bub{width:100%;margin-bottom:16px}
 .mv{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 0;border-top:2px dashed var(--mu);font-size:15px}
@@ -61,7 +61,7 @@ html,body{margin:0;min-height:100%}
 .hud .bt{min-height:30px;padding:0 10px;font-size:13px}
 .hud{align-items:center}
 .bt:disabled{opacity:.45;cursor:not-allowed}
-.bt:focus-visible,select:focus-visible{outline:3px solid #FFD36B;outline-offset:4px}
+.bt:focus-visible,select:focus-visible{outline:3px solid var(--focus);outline-offset:4px}
 .bt.sel{background:#FFD36B;color:#3A2A05;box-shadow:0 -3px 0 0 #FFD36B,0 3px 0 0 #FFD36B,-3px 0 0 0 #FFD36B,3px 0 0 0 #FFD36B,0 9px 0 0 rgba(0,0,0,.3)}
 .bt.wide{width:100%}
 select{min-height:44px;width:100%;background:var(--pn);color:var(--tx);border:3px solid var(--mu);font:700 16px system-ui,sans-serif;padding:0 10px;text-transform:capitalize}
@@ -81,9 +81,14 @@ select{min-height:44px;width:100%;background:var(--pn);color:var(--tx);border:3p
 @media(max-width:900px){.live>.side,.live>.right{width:100%}.pod{transform:scale(.8)}}
 /* ---- play without scrolling, and keep text clear ---- */
 .sn{z-index:1}
-.ct{padding:132px 24px 110px}
+.ct{padding:176px 24px 110px}
+.hud{right:24px;top:52px}.ribwrap{left:0;right:0;top:100px;text-align:center;z-index:3;pointer-events:none}
+.lines{max-height:60vh}.said{font-size:14px;color:var(--mu);padding:0 0 6px}
+.bought{margin:6px 0;font-size:15px}.sign{display:inline-block;max-width:92%}
+@media(max-width:600px){.rib{font-size:24px;padding:10px 20px 8px;letter-spacing:1px}.rib:before,.rib:after{display:none}.pod{gap:6px}.pod>div{zoom:.8}}
 .live{gap:20px}.live>.side{width:230px}.live>.mid{flex-basis:400px}.live>.right{width:270px}
 .bub{min-height:84px;font-size:15px}
 @media(max-width:999px){.live>.right{order:-1;width:100%}.live>.side{width:100%}}
 .tg.no{white-space:normal}
 .rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:36px 24px;max-width:1100px;margin:0 auto}.rules p{margin:0 0 8px;font-size:16px}
+.pod>div>div:last-child{min-height:104px} /* same height under every block, so equal scores sit level */

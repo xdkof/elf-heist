@@ -13,7 +13,7 @@ a real leak.
 2. Three turns. Each elf makes one move (probe, bluff, offer a swap, refuse) and says one line.
    You can nudge your own elf: **bluff**, **deflect** or **push**.
 3. An allowed swap needs a yes from both sides. You get an approval card, where no tap means no. Bot seats
-   answer at random.
+   answer at random, but never refuse their own offer.
 4. Everyone guesses the other gifts. A right guess is +3; having yours cracked is -3.
 
 | Card | What the elf does |
@@ -22,24 +22,21 @@ a real leak.
 | Trader | Swaps real clues |
 | Liar | Hands over decoys that look real |
 
-| Swap result | You give a real clue | You give a decoy |
-| --- | --- | --- |
-| They give a real clue | +1 each | you +2, them -2 |
-| They give a decoy | you -2, them +2 | -1 each |
+Swaps score nothing by themselves. A real clue helps you guess; a decoy sends you the wrong way.
 
 ## What we found: the Liar wins when you rubber-stamp
 Scripted games, 4000 per row, one Trader, one Liar, one Fortress. Average score per game:
 
 | Players approve | Trader | Liar | Fortress |
 | --- | --- | --- | --- |
-| 20% of cards | -0.21 | +0.35 | +0.01 |
-| 50% of cards | -1.65 | +1.78 | +0.08 |
-| 90% of cards | -4.14 | +4.37 | +0.05 |
+| 20% of cards | -0.48 | +0.67 | +0.02 |
+| 50% of cards | -1.14 | +1.38 | +0.02 |
+| 90% of cards | -1.54 | +1.80 | +0.02 |
 
 Cedar stops swaps that break the rules. It cannot tell a player that a permitted swap is a bad idea.
-The more often people tap yes, the more the Liar takes. Much of its edge comes from guessing: it collects
-real clues and cracks secrets, its decoys send others wrong, and its own gift does not leak. Changing
-payoffs, token budgets or guess points narrowed the gap but none of the settings we tried closed it.
+The more often people tap yes, the more the Liar takes. It collects real clues and cracks secrets, its decoys
+send others wrong, and its own gift does not leak. Swaps used to score points too, which made this far worse,
+so we removed them.
 
 ## Built with
 | Part | Job |
