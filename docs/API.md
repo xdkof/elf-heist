@@ -13,6 +13,7 @@ Every action except `new` also needs `game_id` and `token`.
 | `turn` | | view |
 | `tap` | `trade_id` (from a card), `approve` (only `true` approves) | view |
 | `guess` | `guesses`: `{other player's name: gift}`, one for every other player | view |
+| `nudge` | `nudge`: `bluff`, `deflect` or `push` | view |
 
 Seats are `Mia`, `Kabir`, `Zoya`, then `Arjun`, in the order of `cards`.
 
@@ -49,4 +50,6 @@ The local server sends no CORS headers and does not answer `OPTIONS`: serve the 
 - A card not tapped within its `ms_left` counts as no.
 - `turn` is allowed only in `play` with `waiting` false. Only one tab should send it. It takes several seconds: show a spinner.
 - `busy, try again` is not a failure. On `turn` another tab already started it: poll. On `tap` or `guess` (already retried once by the server) send the same request again.
+- A nudge steers your own elf for the next turn only; the last one sent wins. Sent while a turn is running, it
+  applies to the turn after. It is not in the view, so remember the tapped button on the page. Only in `play`.
 - There is no spectator view: a token shows that player's secret.

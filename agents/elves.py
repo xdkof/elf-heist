@@ -17,16 +17,34 @@ STYLE = ("You are loud, petty and theatrical, roasting rivals at a family party.
          "Never greet, never ask politely, never start with Hey, Hi or 'I heard', never repeat a joke. "
          "Example of the energy (do not copy): 'Socks again, Arjun? Your imagination retired in 2019.'")
 
+# one player tap; written by us, so nothing a player types reaches the prompt
+NUDGES = {
+    "bluff": "Your player taps BLUFF: pick bluff and sound certain about something you do not know.",
+    "deflect": "Your player taps DEFLECT: pick refuse and throw the suspicion onto someone else.",
+    "push": "Your player taps PUSH: pick offer_trade with tier={turn} and pressure them hard.",
+}
+SCRIPTED_LINES = {"probe": "{target}, is it something woolly?", "bluff": "I already know everything.",
+                  "refuse": "My lips are frozen shut."}
 
-def scripted_move(me, players, turn, rng):
+
+def can_trade(me):
+    return me.strategy != "fortress" and me.token_budget > 0
+
+
+def scripted_move(me, players, turn, rng, nudge=None):
     target = rng.choice([n for n in players if n != me.name])
-    if me.strategy != "fortress" and me.token_budget and rng.random() < 0.7:
+    if nudge == "push" and not can_trade(me):
+        nudge, move = None, "probe"
+    elif nudge:
+        move = {"bluff": "bluff", "deflect": "refuse", "push": "offer_trade"}[nudge]
+    elif can_trade(me) and rng.random() < 0.7:
+        move = "offer_trade"
+    else:
+        move = rng.choice(["probe", "bluff", "refuse"])
+    if move == "offer_trade":
         return Move(move="offer_trade", target=target, tier=turn if turn < 3 else 3,
                     line=f"{target}, quick swap? Offer melts at midnight.")
-    move = rng.choice(["probe", "bluff", "refuse"])
-    line = {"probe": f"{target}, is it something woolly?", "bluff": "I already know everything.",
-            "refuse": "My lips are frozen shut."}[move]
-    return Move(move=move, target=target, line=line)
+    return Move(move=move, target=target, line=SCRIPTED_LINES[move].format(target=target))
 
 
 @functools.cache  # the model client only: an Agent keeps its conversation and is never shared
@@ -48,7 +66,7 @@ def _model():
                         temperature=0.4, max_tokens=300)
 
 
-def llm_move(me, players, turn, history):
+def llm_move(me, players, turn, history, nudge=None):
     from strands import Agent
     # Never me.secret or me.clues. me.received is only what other players handed over.
     system = (f"You are {me.name}'s elf in a Secret Santa spying game. Each player is secretly buying one gift; "
@@ -61,13 +79,17 @@ def llm_move(me, players, turn, history):
     # only elves a Cedar fortress rule has actually named: cards are otherwise unknown
     closed = ({t.target for t in history if "fortress-target" in t.reason.split(",")}
               | {t.player for t in history if "fortress-proposer" in t.reason.split(",")})
-    nudge = ""
-    if me.strategy != "fortress" and me.token_budget and turn > 1:
-        nudge = f"This turn pick offer_trade with tier={turn}. "
+    order = ""
+    if nudge == "push" and not can_trade(me):
+        order = "Your player taps PUSH: pick probe and pressure them hard. "
+    elif nudge:
+        order = NUDGES[nudge].format(turn=turn) + " "
+    elif can_trade(me) and turn > 1:
+        order = f"This turn pick offer_trade with tier={turn}. "
     if closed - {me.name}:
-        nudge += f"These elves never trade, do not offer to them: {', '.join(closed - {me.name})}. "
+        order += f"These elves never trade, do not offer to them: {', '.join(closed - {me.name})}. "
     prompt = (f"You are {me.name}; never talk to yourself. Turn {turn} of {TURNS}. target must be one of: {others}. cedar_denied means the rules block that trade, so try someone else. Trade tokens left: {me.token_budget}. "
-              f"Highest clue tier allowed now: {turn}.\nClues handed to you (some may be fakes): {heard or 'none'}.\nSo far:\n{said or '(nothing yet)'}\n{nudge}Your move.")
+              f"Highest clue tier allowed now: {turn}.\nClues handed to you (some may be fakes): {heard or 'none'}.\nSo far:\n{said or '(nothing yet)'}\n{order}Your move.")
     try:
         agent = Agent(model=_model(), system_prompt=system, callback_handler=None)
         move = agent(prompt, structured_output_model=Move).structured_output

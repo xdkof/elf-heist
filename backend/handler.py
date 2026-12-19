@@ -1,6 +1,6 @@
 """One Lambda call per action. State is one JSON string, integers only.
 
-Actions (POST body): new, state, turn, tap, guess. All but new need game_id and token.
+Actions (POST body): new, state, turn, tap, guess, nudge. All but new need game_id and token.
 new takes an optional integer seed (demo mode): same setup, turn order, scripted moves and bot taps.
 Model lines still vary, and whoever knows the seed can work out every secret.
 """
@@ -13,7 +13,7 @@ import time
 import traceback
 from dataclasses import asdict
 
-from agents.elves import MODEL, llm_move, scripted_move
+from agents.elves import MODEL, NUDGES, llm_move, scripted_move
 from agents.game import bot_guess, new_game, propose, rubber_stamp, score_guesses, settle
 from shared.schemas import GIFTS, TOKEN_BUDGET, TURNS, approval_fact, Clue, Player, Secret, TradeProposal, TurnLog
 
@@ -128,7 +128,24 @@ def resolve(state, players, trade):
         state["pending"].remove(trade)
 
 
-def take_turn(state, players):
+def nudge_key(game_id, name):
+    # its own item: writing into the game state would make a running turn lose its save
+    return f"{game_id}#nudge#{name}"
+
+
+def set_nudge(game_id, state, me, body):
+    pick = body.get("nudge")
+    if state["phase"] != "play":
+        raise BadRequest("not time to nudge")
+    if pick not in list(NUDGES):
+        raise BadRequest("nudge: bluff, deflect or push")
+    key = nudge_key(game_id, me)
+    if not store.save(key, (store.load(key) or (0, ""))[0], pick):
+        raise Conflict("busy, try again")
+
+
+def take_turn(game_id, state, players):
+    """Returns the nudges it used, to be cleared once the turn is saved."""
     if state["phase"] != "play" or state["pending"]:
         raise BadRequest("not time for a turn")
     state["turn"] += 1
@@ -137,8 +154,15 @@ def take_turn(state, players):
     rng = rng_for(state["seed"], turn)
     order = list(players.values())
     rng.shuffle(order)
+    used = {}
+    for name in state["tokens"]:
+        item = store.load(nudge_key(game_id, name))
+        if item and item[1]:
+            used[name] = item
     for p in order:
-        move = llm_move(p, players, turn, history) if MODEL else scripted_move(p, players, turn, rng)
+        nudge = used.get(p.name, (0, None))[1]
+        move = (llm_move(p, players, turn, history, nudge) if MODEL
+                else scripted_move(p, players, turn, rng, nudge))
         entry = TurnLog(turn, p.name, move.move, move.line, move.target)
         history.append(entry)
         state["history"].append(asdict(entry))
@@ -167,6 +191,7 @@ def take_turn(state, players):
     # timers start when the cards can be seen, not before the slow model calls
     for trade in state["pending"]:
         trade["deadline_ms"] = now_ms() + TAP_MS
+    return used
 
 
 def tap(state, players, me, body):
@@ -270,16 +295,22 @@ def play(action, body):
         if new_text != text and not store.save(game_id, version, new_text):
             raise Conflict("busy, try again")
 
+    if action == "nudge":
+        set_nudge(game_id, state, me, body)
+        return view(game_id, state, me)
+    used = {}
     expire(state, players)
     if action == "turn":
-        take_turn(state, players)
+        used = take_turn(game_id, state, players)
     elif action == "tap":
         tap(state, players, me, body)
     elif action == "guess":
         guess(state, players, me, body)
     elif action != "state":
-        raise BadRequest("action: new, state, turn, tap or guess")
+        raise BadRequest("action: new, state, turn, tap, guess or nudge")
     save()
+    for name, (version_used, _) in used.items():
+        store.save(nudge_key(game_id, name), version_used, "")  # refused if a newer tap arrived meanwhile
     return view(game_id, state, me)
 
 

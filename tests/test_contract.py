@@ -8,7 +8,7 @@ sys.path.insert(0, str(ROOT))
 from backend import handler
 from shared.schemas import GIFTS, Move
 
-handler.scripted_move = lambda me, players, turn, rng: Move(
+handler.scripted_move = lambda me, players, turn, rng, nudge=None: Move(
     move="offer_trade", target="Mia" if me.name == "Kabir" else "Kabir", tier=turn, line="swap")
 handler.BOT_APPROVE = 1.0
 
