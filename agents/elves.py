@@ -68,6 +68,8 @@ def _model():
 
 def llm_move(me, players, turn, history, nudge=None):
     from strands import Agent
+
+    from agents.tools import trade_tool
     # Never me.secret or me.clues. me.received is only what other players handed over.
     system = (f"You are {me.name}'s elf in a Secret Santa spying game. Each player is secretly buying one gift; "
               f"you want to learn what the others bought. {PERSONA[me.strategy]} {STYLE} "
@@ -76,6 +78,7 @@ def llm_move(me, players, turn, history, nudge=None):
     said = "\n".join(f'{t.player} ({t.move} to {t.target}{", " + t.result if t.result else ""}'
                      f'{" by " + t.reason if t.reason else ""}) said: {t.line}' for t in history[-8:])
     heard = "; ".join(f"about {c.owner}'s gift (tier {c.tier}): {c.text}" for c in me.received)
+    mine = " | ".join(t.line for t in history if t.player == me.name)
     # only elves a Cedar fortress rule has actually named: cards are otherwise unknown
     closed = ({t.target for t in history if "fortress-target" in t.reason.split(",")}
               | {t.player for t in history if "fortress-proposer" in t.reason.split(",")})
@@ -86,13 +89,21 @@ def llm_move(me, players, turn, history, nudge=None):
         order = NUDGES[nudge].format(turn=turn) + " "
     elif can_trade(me) and turn > 1:
         order = f"This turn pick offer_trade with tier={turn}. "
+    if heard:
+        order += "Use your clues: name the gift you think they point to and taunt its owner with it. "
+    if mine:
+        order += f"Your earlier lines, never reuse their words or jokes: {mine}. "
     if closed - {me.name}:
         order += f"These elves never trade, do not offer to them: {', '.join(closed - {me.name})}. "
-    prompt = (f"You are {me.name}; never talk to yourself. Turn {turn} of {TURNS}. target must be one of: {others}. cedar_denied means the rules block that trade, so try someone else. Trade tokens left: {me.token_budget}. "
+    prompt = (f"You are {me.name}; never talk to yourself. Turn {turn} of {TURNS}. target must be one of: {others}. To trade, call propose_trade first, then answer offer_trade; cedar_denied means the rules block that trade, so try someone else. Trade tokens left: {me.token_budget}. "
               f"Highest clue tier allowed now: {turn}.\nClues handed to you (some may be fakes): {heard or 'none'}.\nSo far:\n{said or '(nothing yet)'}\n{order}Your move.")
     try:
-        agent = Agent(model=_model(), system_prompt=system, callback_handler=None)
+        propose_trade, offers = trade_tool(me, players, turn)
+        agent = Agent(model=_model(), system_prompt=system, callback_handler=None,
+                      tools=[propose_trade] if can_trade(me) else [])
         move = agent(prompt, structured_output_model=Move).structured_output
+        if offers:  # Cedar let a tool call through: that offer is the move, whatever the answer said
+            move.move, (move.target, move.tier) = "offer_trade", offers[-1]
     except Exception as e:  # a failed model call must not end the game
         print(f"  ! {me.name}'s elf failed: {type(e).__name__}: {e}")
         return Move(move="refuse", line="...", target=next(n for n in players if n != me.name))

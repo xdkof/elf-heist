@@ -3,8 +3,14 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
+from types import SimpleNamespace
+
+import strands
+
+from agents import elves
 from agents.game import new_game
 from agents.tools import trade_tool
+from shared.schemas import Move, TurnLog
 
 p = new_game(["trader", "liar", "fortress"], random.Random(1))
 propose_trade, offers = trade_tool(p["Mia"], p, 1)
@@ -17,4 +23,25 @@ assert offers == []
 assert propose_trade(target="Kabir", tier=1) == "pending"
 assert offers == [("Kabir", 1)]
 assert not p["Mia"].received and p["Mia"].token_budget == 2  # proposing alone moves nothing
+
+prompts = []
+
+
+class FakeAgent:  # calls every tool it was given, then answers probe
+    def __init__(self, tools, **_):
+        self.tools = tools
+
+    def __call__(self, prompt, structured_output_model):
+        prompts.append(prompt)
+        for t in self.tools:
+            t(target="Kabir", tier=1)
+        return SimpleNamespace(structured_output=Move(move="probe", line="hm", target="Kabir"))
+
+
+strands.Agent, elves._model = FakeAgent, lambda: None
+move = elves.llm_move(p["Mia"], p, 1, [TurnLog(1, "Mia", "bluff", "Socks again, Kabir?")])
+assert (move.move, move.target, move.tier) == ("offer_trade", "Kabir", 1)  # the tool call wins
+assert "never reuse" in prompts[-1] and "Socks again, Kabir?" in prompts[-1]
+assert p["Mia"].secret.gift not in prompts[-1]
+assert elves.llm_move(p["Zoya"], p, 1, []).move == "probe"  # fortress gets no tool
 print("ok")
