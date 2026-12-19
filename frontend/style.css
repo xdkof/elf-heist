@@ -98,3 +98,4 @@ select{min-height:44px;width:100%;background:var(--pn);color:var(--tx);border:3p
 #main{position:absolute;left:0;top:0;width:100%;transform-origin:0 0}
 .ct{min-height:0;padding:176px 24px 100px}
 .sr{top:0;left:0} /* keeps the screen-reader line from adding a 1px page scroll */
+#fx,#fx *{pointer-events:none} /* lights, snow, scenery never swallow clicks meant for the buttons */
