@@ -6,7 +6,7 @@ Draft. Fill the TODOs, and cut anything the final build does not do.
 
 **One line:** A Secret Santa spying game that shows how easily people approve what their AI agent asks for.
 
-**What it does:** Each player's AI elf bluffs and bargains to learn what the others bought. A swap of clues
+**What it does:** A single-player game: your AI elf bluffs and bargains with bot players' elves to learn what they bought. A swap of clues
 must pass Cedar rules, then get the player's yes within 10 seconds. Some clues are decoys. The reveal shows
 which were fake and how many real secrets you handed over.
 

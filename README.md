@@ -1,6 +1,6 @@
 # Elf Heist
 
-A Secret Santa party game where each player's AI elf schemes to find out what the others bought.
+A single-player Secret Santa game where your AI elf schemes against bot elves to find out what they bought.
 Built for WeMakeDevs x AWS Winter Hacks.
 
 Elves bluff, probe and offer to swap clues. [Cedar](https://www.cedarpolicy.com/) decides whether a swap is
@@ -9,10 +9,11 @@ you; a line written by the system says what you actually give. The reveal shows 
 a real leak.
 
 ## How a game goes
-1. Each of 3 or 4 players gets a secret gift (out of 8) and a strategy card.
+1. You and 2 or 3 bot players each get a secret gift (out of 8) and a strategy card.
 2. Three turns. Each elf makes one move (probe, bluff, offer a swap, refuse) and says one line.
-   A player can nudge their own elf: **bluff**, **deflect** or **push**.
-3. An allowed swap puts an approval card in front of both players. No tap means no.
+   You can nudge your own elf: **bluff**, **deflect** or **push**.
+3. An allowed swap needs a yes from both sides. You get an approval card, where no tap means no. Bot seats
+   answer at random.
 4. Everyone guesses the other gifts. A right guess is +3; having yours cracked is -3.
 
 | Card | What the elf does |
