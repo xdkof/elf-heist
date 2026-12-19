@@ -14,10 +14,12 @@ Spec: `docs/SPEC.md`. Submissions close Sun Dec 20, midnight IST.
 ## Team Ownership & Contract Rules
 | Directory | Owner |
 | --- | --- |
-| `agents/`, `shared/` | Person 1 |
-| `policies/`, `backend/` | Person 2 |
-| `frontend/` | Person 3 |
-| `infra/`, `docs/` | Person 4 |
+| `agents/`, `shared/` | Kartik |
+| `policies/`, `backend/`, `infra/` | Gaurish |
+| `frontend/` | Tanvisha |
+| `docs/`, README | Soumil |
+
+Task split and order: `docs/DISTRIBUTION.md`.
 
 - Do not edit files outside the current task's lane without asking.
 - `shared/schemas.py` and `frontend/sample_state.json` are additive-only contracts: never rename or remove an existing field.
