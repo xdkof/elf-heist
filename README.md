@@ -61,7 +61,10 @@ Needs Python 3.12. No AWS account is needed: without `MODEL` the elves are scrip
     .venv/bin/pip install -r requirements.txt
     make test
     .venv/bin/python -m agents.sim_cli --human    # play Mia in the terminal
-    make local                                    # HTTP API on 127.0.0.1:8000
+    make local                                    # web game on http://127.0.0.1:8000
+
+**To play in the browser,** run `make local` and open http://127.0.0.1:8000. The screen is in
+[frontend/](frontend/), plain JavaScript with no build step.
 
 For Bedrock elves, set `AWS_BEARER_TOKEN_BEDROCK` and `MODEL=mantle:qwen.qwen3-32b`.
 API: [docs/API.md](docs/API.md). Deploying: [infra/README.md](infra/README.md).
