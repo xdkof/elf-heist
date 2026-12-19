@@ -195,13 +195,12 @@ function buildFx() {
 function hdr(title, turnChip) {
   const v = S.view;
   return [
-    h('div', { class: 'hud', style: 'left:36px' }, h('span', { class: 'tg', style: 'background:#00000040;color:#fff' }, v ? 'Game ' + v.game_id : 'New game')),
     h('div', { class: 'hud', style: 'right:36px' },
       turnChip ? h('span', { class: 'tg', style: 'background:#FFD36B;color:#3A2A05' }, turnChip) : null,
       h('button', { class: 'bt o', 'aria-label': 'Switch to ' + (S.theme === 'day' ? 'night' : 'day') + ' theme', onclick: toggleTheme }, S.theme === 'day' ? 'NIGHT' : 'DAY'),
       h('button', { class: 'bt o', 'aria-pressed': String(S.help), onclick: () => { S.help = !S.help; draw(); } }, S.help ? 'BACK' : 'HOW TO PLAY'),
       S.game ? h('button', { class: 'bt o', onclick: leave }, 'QUIT') : null),
-    h('div', { class: 'ab', style: 'left:0;right:0;top:52px;text-align:center;z-index:3;pointer-events:none' }, h('h1', { class: 'rib', style: 'margin:0' }, title)),
+    h('div', { class: 'ab ribwrap' }, h('h1', { class: 'rib', style: 'margin:0' }, title)),
   ];
 }
 
@@ -215,9 +214,8 @@ const RULES = [
     'If a swap is allowed, you get a card. You have 10 seconds to APPROVE or DENY. No tap means deny.',
     'The top of the card is the rival trying to persuade you. SYSTEM SAYS is the plain fact of what you give and get.']],
   ['STRATEGY CARDS', ['Trader: swaps real clues.', 'Liar: hands over fake clues (decoys) that look real.', 'Fortress: never trades.']],
-  ['SWAP POINTS', ['Both give real: +1 each.', 'You give real, they give a decoy: you -2, they +2.',
-    'You give a decoy, they give real: you +2, they -2.', 'Both give decoys: -1 each.']],
-  ['THE END', ['Guess each rival\'s gift. A right guess is +3. If anyone guesses yours, you lose 3.',
+  ['THE END', ['Swaps give no points by themselves. A real clue helps you guess; a decoy sends you the wrong way.',
+    'Guess each rival\'s gift. A right guess is +3. If anyone guesses yours, you lose 3.',
     'The reveal shows which clues were fake and how often you said yes.']],
 ];
 function screenHelp() {
@@ -248,11 +246,23 @@ function movesOf(v) {
   const last = v.history.length ? v.history[v.history.length - 1].turn : 0;
   return v.history.filter((e) => e.turn >= last - 0).slice(-8);
 }
+function deniedText(e) {
+  if (e.denied_by === 'timeout') return 'Time ran out';
+  if (e.denied_by === S.view.you.name) return 'You said no';
+  return e.denied_by ? e.denied_by + ' said no' : 'Refused';
+}
+function allMoves(v) {
+  const turns = [...new Set(v.history.map((e) => e.turn))];
+  return pn('WHAT THE ELVES SAID', turns.map((t) => [
+    h('div', { class: 'l2' }, 'Turn ' + t),
+    v.history.filter((e) => e.turn === t).map((e) => [moveRow(e), h('div', { class: 'said' }, fmt(e.line))]),
+  ]), { cls: 'lines' });
+}
 function resultTag(e) {
   switch (e.result) {
     case 'pending': return h('span', { class: 'tg pe' }, 'Pending');
     case 'traded': return h('span', { class: 'tg ok' }, 'Traded');
-    case 'player_denied': return h('span', { class: 'tg pe' }, 'Denied');
+    case 'player_denied': return h('span', { class: 'tg pe' }, deniedText(e));
     case 'cedar_denied': return h('span', { class: 'tg no' }, shield(), 'Cedar says no' + (e.reason ? ' · ' + e.reason : ''));
     case 'repeat': return h('span', { class: 'tg pe' }, 'Repeat');
     case 'invalid_move': return h('span', { class: 'tg pe' }, 'Invalid');
@@ -359,30 +369,40 @@ function screenGuess(v) {
     ];
   }
   return [...hdr('GUESS THE GIFTS', `Turn ${v.turns} / ${v.turns}`), h('div', { class: 'ct' }, h('div', { class: 'live', style: 'justify-content:center' },
-    h('div', { style: 'flex:1 1 360px;max-width:460px' }, pn('YOUR GUESSES', body, { tab: '#2E7D4F' })),
-    h('div', { style: 'flex:1 1 320px;max-width:380px' }, cluesPanel(v))))];
+    h('div', { style: 'flex:1 1 320px;max-width:420px' }, pn('YOUR GUESSES', body, { tab: '#2E7D4F' }), cluesPanel(v)),
+    h('div', { style: 'flex:1 1 420px;max-width:600px' }, allMoves(v))))];
 }
 
+function myGuess(v, p) {
+  const g = (v.reveal.guesses || {})[p.name];
+  if (!g) return null;
+  const right = g === p.gift;
+  return h('span', { class: 'tg ' + (right ? 'ok' : 'no') }, (right ? '✓ ' : '✗ ') + 'you said ' + g);
+}
 function screenReveal(v) {
   const rv = v.reveal;
   const ranked = [...rv.players].sort((a, b) => b.score - a.score);
   const best = ranked[0].score;
   const winners = ranked.filter((p) => p.score === best);
+  const tie = winners.length > 1;
   const place = ['1st', '2nd', '3rd', '4th'];
   const heights = [150, 110, 70, 50];
-  const order = ranked.length >= 3 ? [ranked[1], ranked[0], ...ranked.slice(2)] : ranked;
+  // a tie for first stands side by side: no one gets the middle step
+  const order = !tie && ranked.length >= 3 ? [ranked[1], ranked[0], ...ranked.slice(2)] : ranked;
   let headline;
   const names = winners.map((p) => upper(p.name));
-  if (winners.length > 1) headline = names.slice(0, -1).join(', ') + ' AND ' + names[names.length - 1] + ' TIED FOR THE NIGHT';
+  if (winners.length === ranked.length) headline = 'EVERYONE FINISHED LEVEL. THE SECRETS SURVIVE ANOTHER YEAR';
+  else if (tie) headline = names.slice(0, -1).join(', ') + ' AND ' + names[names.length - 1] + ' SHARE THE NIGHT';
   else headline = winners[0].card === 'liar' ? `${upper(winners[0].name)} WAS THE LIAR, AND THE LIAR TOOK THE NIGHT` : `${upper(winners[0].name)} TOOK THE NIGHT AS THE ${upper(winners[0].card)}`;
 
-  const fw = [[500, 270], [790, 250], [640, 340], [450, 380], [850, 390]].map(([x, y], i) => h('div', { class: 'fw', 'aria-hidden': 'true', style: `left:${x}px;top:${y}px;--c:${(S.theme === 'day' ? ['#C4344A', '#2E7D4F', '#5A4BA3'] : ['#FFD36B', '#FF9CBA', '#7FD6CF'])[i % 3]};animation-delay:-${(i * 0.8).toFixed(1)}s` }));
+  const fw = [[12, 250], [86, 230], [25, 190], [8, 420], [92, 400]].map(([x, y], i) => h('div', { class: 'fw', 'aria-hidden': 'true', style: `left:${x}%;top:${y}px;--c:${(S.theme === 'day' ? ['#C4344A', '#2E7D4F', '#5A4BA3'] : ['#FFD36B', '#FF9CBA', '#7FD6CF'])[i % 3]};animation-delay:-${(i * 0.8).toFixed(1)}s` }));
 
   const pod = h('div', { class: 'pod', style: 'justify-content:center;margin-top:60px' }, order.map((p) => {
-    const rank = ranked.indexOf(p);
-    return h('div', {}, p.score === best ? h('span', { class: 'tg win', style: 'background:#FFD36B;color:#3A2A05;margin-bottom:8px' }, 'Winner') : null, elf(p.name, (rank * 0.2).toFixed(1)),
+    const rank = ranked.findIndex((q) => q.score === p.score); // equal scores, equal step
+    return h('div', {}, p.score === best ? h('span', { class: 'tg win', style: 'background:#FFD36B;color:#3A2A05;margin-bottom:8px' }, tie ? 'Tied' : 'Winner') : null, elf(p.name, (rank * 0.2).toFixed(1)),
       h('div', { class: 'blk', style: `height:${heights[rank] || 50}px` }, h('small', {}, place[rank]), signed(p.score)),
-      h('div', { style: 'width:150px;text-align:center;margin-top:8px' }, h('div', { class: 'nm', style: 'font-size:20px' }, p.name), tag(p.card)));
+      h('div', { style: 'width:150px;text-align:center;margin-top:8px' }, h('div', { class: 'nm', style: 'font-size:20px' }, p.name), tag(p.card),
+        h('div', { class: 'bought' }, 'Bought: ', h('b', {}, p.gift)), myGuess(v, p)));
   }));
 
   const rs = rv.rubber_stamp;
@@ -399,11 +419,15 @@ function screenReveal(v) {
       : h('p', { class: 'm', style: 'margin:0' }, p.card === 'fortress' ? 'None. Fortress held.' : 'None.'),
   ]), { tab: '#2E7D4F', style: 'width:300px;flex:none' });
 
-  return [...hdr('MIDNIGHT', `Turn ${v.turns} / ${v.turns}`), ...fw,
-    h('div', { class: 'ct' },
-      h('div', { style: 'text-align:center;margin-bottom:50px' }, h('span', { class: 'sign' }, headline)),
-      h('div', { class: 'live', style: 'justify-content:center;align-items:flex-start' }, stamp, h('div', { style: 'flex:1 1 480px;max-width:560px' }, pod), clues),
-      h('div', { style: 'text-align:center;margin-top:40px' }, h('button', { class: 'bt g', onclick: leave }, 'PLAY AGAIN')))];
+  const sign = h('div', { style: 'text-align:center;margin-bottom:50px' }, h('span', { class: 'sign' }, headline));
+  const again = h('div', { style: 'text-align:center;margin-top:40px' }, h('button', { class: 'bt g', onclick: leave }, 'PLAY AGAIN'));
+  const middle = h('div', { style: 'flex:1 1 480px;max-width:560px' }, pod);
+  const turn = `Turn ${v.turns} / ${v.turns}`;
+  // tie: its own screen, level elves first, the details underneath, no fireworks
+  if (tie) return [...hdr('IT’S A TIE', turn),
+    h('div', { class: 'ct' }, sign, pod, again, h('div', { class: 'live', style: 'justify-content:center;align-items:flex-start;margin-top:56px' }, stamp, clues))];
+  return [...hdr('MIDNIGHT', turn), ...fw,
+    h('div', { class: 'ct' }, sign, h('div', { class: 'live', style: 'justify-content:center;align-items:flex-start' }, stamp, middle, clues), again)];
 }
 
 /* ---------- draw ---------- */
@@ -426,6 +450,10 @@ function draw() {
   const focus = document.activeElement && document.activeElement.id;
   main.replaceChildren(...ui);
   if (focus) { const f = document.getElementById(focus); if (f && f.focus) f.focus(); }
+  // a new card starts on DENY: the safe answer, and no tabbing against the clock
+  const card = v && v.phase === 'play' && v.cards && v.cards[0];
+  const deny = card && card.trade_id !== S.focusedCard && document.getElementById('deny');
+  if (deny && !deny.disabled) { S.focusedCard = card.trade_id; deny.focus(); }
 }
 function toggleTheme() {
   S.theme = S.theme === 'day' ? 'night' : 'day';

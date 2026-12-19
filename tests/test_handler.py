@@ -129,6 +129,19 @@ for name, move in (("bluff", "bluff"), ("deflect", "refuse"), ("push", "offer_tr
     assert elves.scripted_move(players["Mia"], players, 1, handler.random.Random(1), name).move == move
 assert elves.scripted_move(players["Zoya"], players, 1, handler.random.Random(1), "push").move == "probe"
 
+# a bot never refuses its own offer, and the history says who did refuse
+handler.scripted_move = lambda me, players, turn, rng, nudge=None: Move(
+    move="offer_trade", target="Mia", tier=turn, line="swap")
+handler.BOT_APPROVE = 0.0
+made = call(action="new", cards=["trader", "liar", "trader"])
+auth = {"game_id": made["game_id"], "token": made["tokens"]["Mia"]}
+v = call(action="turn", **auth)
+assert v["cards"], v["history"]  # Mia still gets to decide
+while v["cards"]:
+    v = call(action="tap", trade_id=v["cards"][0]["trade_id"], approve=False, **auth)
+assert {t["denied_by"] for t in v["history"] if t["result"] == "player_denied"} == {"Mia"}
+handler.BOT_APPROVE, handler.scripted_move = 1.0, stub
+
 raw = json.dumps({"action": "state", **auth}).encode()
 out = handler.lambda_handler({"body": base64.b64encode(raw).decode(), "isBase64Encoded": True}, None)
 assert out["statusCode"] == 200 and out["headers"]["access-control-allow-origin"] == "*"
