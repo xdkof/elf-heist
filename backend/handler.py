@@ -139,8 +139,10 @@ def set_nudge(game_id, state, me, body):
     pick = body.get("nudge")
     if state["phase"] != "play":
         raise BadRequest("not time to nudge")
-    if pick not in list(NUDGES):
-        raise BadRequest("nudge: bluff, deflect or push")
+    if pick is None:
+        pick = ""  # null clears the nudge: the next turn runs with none
+    elif pick not in list(NUDGES):
+        raise BadRequest("nudge: bluff, deflect, push or null to clear")
     key = nudge_key(game_id, me)
     if not store.save(key, (store.load(key) or (0, ""))[0], pick):
         raise Conflict("busy, try again")
