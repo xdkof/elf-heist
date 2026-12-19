@@ -118,6 +118,8 @@ def spy(me, players, turn, rng, nudge=None):
 handler.scripted_move = spy
 call(action="nudge", nudge="bluff", **auth)
 call(action="nudge", nudge="deflect", **auth)  # the last tap wins
+call(action="nudge", nudge=None, **auth)  # null clears it again
+call(action="nudge", nudge="deflect", **auth)
 for _ in range(3):
     call(action="turn", **auth)
 assert seen == ["deflect", None, "push"]

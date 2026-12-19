@@ -82,6 +82,14 @@ const shield = () => {
   s.append(p);
   return s;
 };
+const lock = (open) => {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('width', '24'); s.setAttribute('height', '24'); s.setAttribute('viewBox', '0 0 12 12'); s.setAttribute('shape-rendering', 'crispEdges'); s.setAttribute('aria-hidden', 'true');
+  const r = (x, y, w, hh, f) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); [['x', x], ['y', y], ['width', w], ['height', hh], ['fill', f]].forEach(([k, v]) => e.setAttribute(k, v)); s.append(e); };
+  r(3, open ? 0 : 1, 6, 1, '#FFD36B'); r(2, open ? 1 : 2, 1, open ? 2 : 3, '#FFD36B'); if (!open) r(9, 2, 1, 3, '#FFD36B');
+  r(1, 5, 10, 6, '#FFD36B'); r(5, 7, 2, 2, '#3A2A05');
+  return s;
+};
 const spinner = () => h('span', { class: 'spin', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));
 
 /* ---------- API ---------- */
@@ -149,9 +157,10 @@ async function startTurn() {
   try { setView(await call('turn')); } catch (e) { toast(e.message); } finally { S.busyTurn = false; draw(); }
 }
 async function sendNudge(n) {
+  const next = S.nudge === n ? null : n; // tapping the chosen nudge again clears it
   try {
-    setView(await call('nudge', { nudge: n }));
-    S.nudge = n; S.nudgeTurn = S.view.turn; draw();
+    setView(await call('nudge', { nudge: next }));
+    S.nudge = next; S.nudgeTurn = next ? S.view.turn : null; draw();
   } catch (e) { toast(e.message); }
 }
 async function tap(card, approve) {
@@ -293,8 +302,9 @@ function screenLive(v) {
     h('div', { class: 'l2' }, 'Tokens'),
     h('div', { class: 'row', style: 'gap:8px', role: 'img', 'aria-label': y.tokens + ' tokens' }, Array.from({ length: Math.min(y.tokens, 10) }, () => h('div', { class: 'coin' }))),
     h('div', { class: 'l2' }, 'Your secret'),
-    h('div', { class: 'nm', style: 'font-size:22px;margin-bottom:10px' }, S.peek ? `${y.secret.gift} for ${y.secret.recipient}` : '?????? for ????'),
-    h('button', { class: 'bt o', 'aria-pressed': String(S.peek), onclick: () => { S.peek = !S.peek; draw(); } }, S.peek ? 'HIDE' : 'PEEK'),
+    h('div', { class: 'row secret', style: 'gap:10px;padding:10px 12px;margin-bottom:12px;background:#0000001f;box-shadow:inset 0 0 0 2px var(--mu)' }, lock(S.peek),
+      h('span', { style: 'font:700 16px/1.2 system-ui,sans-serif' }, S.peek ? `${y.secret.gift} for ${y.secret.recipient}` : 'Gift hidden')),
+    h('button', { class: 'bt sel wide', 'aria-pressed': String(S.peek), onclick: () => { S.peek = !S.peek; draw(); } }, S.peek ? 'HIDE SECRET' : 'PEEK AT SECRET'),
     h('div', { class: 'l2' }, 'Nudge · next turn'),
     h('div', { class: 'col', style: 'gap:12px' }, NUDGES.map((n) => h('button', { class: 'bt ' + (S.nudge === n ? 'sel' : 'o'), disabled: !inPlay, 'aria-pressed': String(S.nudge === n), onclick: () => sendNudge(n) }, upper(n)))),
   ], { tab: '#2E7D4F' });
@@ -423,9 +433,9 @@ function screenReveal(v) {
   const again = h('div', { style: 'text-align:center;margin-top:40px' }, h('button', { class: 'bt g', onclick: leave }, 'PLAY AGAIN'));
   const middle = h('div', { style: 'flex:1 1 480px;max-width:560px' }, pod);
   const turn = `Turn ${v.turns} / ${v.turns}`;
-  // tie: its own screen, level elves first, the details underneath, no fireworks
+  // tie: no fireworks, same side-by-side layout as the win screen (meter left, clues right)
   if (tie) return [...hdr('IT’S A TIE', turn),
-    h('div', { class: 'ct' }, sign, pod, again, h('div', { class: 'live', style: 'justify-content:center;align-items:flex-start;margin-top:56px' }, stamp, clues))];
+    h('div', { class: 'ct' }, sign, h('div', { class: 'live', style: 'justify-content:center;align-items:flex-start' }, stamp, middle, clues), again)];
   return [...hdr('MIDNIGHT', turn), ...fw,
     h('div', { class: 'ct' }, sign, h('div', { class: 'live', style: 'justify-content:center;align-items:flex-start' }, stamp, middle, clues), again)];
 }
@@ -446,15 +456,34 @@ function draw() {
   else if (v.phase === 'guess') ui = screenGuess(v);
   else if (v.cards && v.cards.length) ui = screenTrade(v);
   else ui = screenLive(v);
-  if (S.err) ui.push(h('div', { class: 'toast', role: 'alert' }, S.err));
   const focus = document.activeElement && document.activeElement.id;
   main.replaceChildren(...ui);
+  root.querySelectorAll(':scope > .toast').forEach((t) => t.remove());
+  if (S.err) root.append(h('div', { class: 'toast', role: 'alert' }, S.err));
+  fit();
   if (focus) { const f = document.getElementById(focus); if (f && f.focus) f.focus(); }
   // a new card starts on DENY: the safe answer, and no tabbing against the clock
   const card = v && v.phase === 'play' && v.cards && v.cards[0];
   const deny = card && card.trade_id !== S.focusedCard && document.getElementById('deny');
   if (deny && !deny.disabled) { S.focusedCard = card.trade_id; deny.focus(); }
 }
+/* Fit the whole screen in the window, like zooming the browser out just enough.
+   Layout is computed at viewport/scale width, then scaled down. Below MIN it scrolls instead. */
+const MIN_SCALE = 0.6;
+function fit() {
+  const vh = window.innerHeight;
+  const apply = (sc) => { main.style.transform = sc < 1 ? `scale(${sc})` : ''; main.style.width = sc < 1 ? (100 / sc) + '%' : ''; };
+  let sc = 1, hgt = 0;
+  for (; sc >= MIN_SCALE - 1e-6; sc = Math.round((sc - 0.05) * 100) / 100) {
+    apply(sc); hgt = main.offsetHeight;
+    if (hgt * sc <= vh) break;
+  }
+  if (sc < MIN_SCALE) { sc = MIN_SCALE; apply(sc); hgt = main.offsetHeight; }
+  root.style.height = hgt * sc > vh ? Math.ceil(hgt * sc) + 'px' : '';
+}
+window.addEventListener('resize', fit);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+
 function toggleTheme() {
   S.theme = S.theme === 'day' ? 'night' : 'day';
   try { localStorage.setItem('elf-heist-theme', S.theme); } catch (e) { /* private mode */ }

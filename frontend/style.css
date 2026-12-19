@@ -92,3 +92,9 @@ select{min-height:44px;width:100%;background:var(--pn);color:var(--tx);border:3p
 .tg.no{white-space:normal}
 .rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:36px 24px;max-width:1100px;margin:0 auto}.rules p{margin:0 0 8px;font-size:16px}
 .pod>div>div:last-child{min-height:104px} /* same height under every block, so equal scores sit level */
+
+/* ---- fit the window at any zoom: #main is scaled by fit() in app.js ---- */
+.r{height:100vh;height:100dvh;min-height:0}
+#main{position:absolute;left:0;top:0;width:100%;transform-origin:0 0}
+.ct{min-height:0;padding:176px 24px 100px}
+.sr{top:0;left:0} /* keeps the screen-reader line from adding a 1px page scroll */

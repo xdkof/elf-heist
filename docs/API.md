@@ -13,7 +13,7 @@ Every action except `new` also needs `game_id` and `token`.
 | `turn` | | view |
 | `tap` | `trade_id` (from a card), `approve` (only `true` approves) | view |
 | `guess` | `guesses`: `{other player's name: gift}`, one for every other player | view |
-| `nudge` | `nudge`: `bluff`, `deflect` or `push` | view |
+| `nudge` | `nudge`: `bluff`, `deflect`, `push` or `null` (clears it) | view |
 
 Seats are `Mia`, `Kabir`, `Zoya`, then `Arjun`, in the order of `cards`.
 
