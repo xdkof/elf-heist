@@ -28,4 +28,4 @@ The Bedrock runtime API refused every model that we tried from our account in Mu
 
 **Repository:** https://github.com/xdkof/elf-heist
 
-**Video:** https://youtu.be/84cYrZY21-Q
+**Video:** https://youtu.be/1Z1bi-lPqug
