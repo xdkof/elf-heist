@@ -10,7 +10,7 @@ Submissions close **Sunday Dec 20, midnight IST**.
 | Tanvisha (tnvgg) | `frontend/` | Whole web screen, nudge buttons, screen recording |
 
 ## Flow
-1. Gaurish starts the AWS deploy first: nothing has run on real AWS yet.
+1. Gaurish starts the AWS deploy first: nothing ran on real AWS yet.
 2. Soumil pushes the nudges early. They change `agents/elves.py` (Kartik's) and `backend/handler.py` (Gaurish's). Tell both first.
 3. Kartik pulls after that push. Balancing may change `shared/schemas.py` payoffs, so tell Kartik.
 4. Soumil gives Tanvisha the nudge field name. Gaurish gives Tanvisha the AWS URL.
@@ -21,5 +21,5 @@ If time runs short, drop the nudges and balancing first.
 ## Rules
 - Work on your own branch and open a PR.
 - Ask before editing another person's folder.
-- `shared/schemas.py` and `frontend/sample_state.json` only gain fields; never rename or remove one.
+- `shared/schemas.py` and `frontend/sample_state.json` only gain fields. Never rename or remove one.
 - Keep `make test` passing.

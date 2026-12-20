@@ -433,7 +433,7 @@ function helpBody() {
   return h('div', { class: 'help' },
     h('button', { class: 'bt g x', 'aria-keyshortcuts': 'Escape', onclick: close }, 'ESC ✕'),
     h('h2', { class: 'rib' }, 'RULES'),
-    h('p', { class: 'goal' }, 'Find out what the others bought. Keep your gift hidden.'),
+    h('p', { class: 'goal' }, 'Learn what the others bought. Keep your gift hidden.'),
     h('div', { class: 'three' }, STEPS.map(([title, big, lines]) =>
       pn(title, [h('div', { class: 'bignum' }, big), lines.map((t) => h('p', {}, t))], { tab: '#2E7D4F' }))),
     h('div', { class: 'three' }, CARDS.map(([who, card, text]) =>
@@ -499,7 +499,7 @@ function screenStart() {
   return [
     ...hdr('ELF HEIST'),
     h('div', { class: 'ct' }, h('div', { class: 'home' },
-      h('p', { class: 'tagline' }, 'A Secret Santa spying game. Find out what the others bought. Keep yours hidden.'),
+      h('p', { class: 'tagline' }, 'A Secret Santa spying game. Learn what the others bought. Keep yours hidden.'),
       h('div', { class: 'l2', id: 'pick-label' }, 'Choose your elf'),
       h('div', { class: 'picks', role: 'group', 'aria-labelledby': 'pick-label' }, PICKS.map(([card, who, name, text]) =>
         h('button', { class: 'pick', id: 'pick-' + card, 'aria-pressed': String(S.startCard === card), onclick: () => { S.startCard = card; draw(); } },
