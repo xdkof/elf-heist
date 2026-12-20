@@ -35,7 +35,7 @@ class FakeAgent:  # calls every tool it was given, then answers probe
         prompts.append(prompt)
         for t in self.tools:
             t(target="Kabir", tier=1)
-        return SimpleNamespace(structured_output=Move(move="probe", line="hm", target="Kabir"))
+        return SimpleNamespace(structured_output=Move(move="probe", line="Zoya, hm", target="Kabir"))
 
 
 strands.Agent, elves._model = FakeAgent, lambda: None
@@ -45,10 +45,12 @@ assert "never reuse" in prompts[-1] and "Socks again, Kabir?" in prompts[-1]
 assert p["Mia"].secret.gift not in prompts[-1]
 assert elves.llm_move(p["Zoya"], p, 1, []).move == "probe"  # fortress gets no tool
 pushed = elves.llm_move(p["Kabir"], p, 2, [], "push")  # the fake answers probe
-assert (pushed.move, pushed.tier) == ("offer_trade", 2) or pushed.move == "offer_trade"
+assert (pushed.move, pushed.target, pushed.tier) == ("offer_trade", "Mia", 2)  # Cedar steered it off the fortress
 assert elves.llm_move(p["Zoya"], p, 2, [], "deflect").move == "refuse"
+assert pushed.line == "Mia, hm"
 assert elves.fits(Clue("x", 2, "made of paper", True)) == ["book", "puzzle"]
 assert elves.trim("one two. " + "w " * 30) == "one two."
 assert elves.trim("w " * 30) == " ".join(["w"] * 25) + "..."
 assert elves.trim(" short line ") == "short line"
+assert elves.trim("hm") == "hm"
 print("ok")

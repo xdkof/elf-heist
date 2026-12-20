@@ -126,16 +126,22 @@ def llm_move(me, players, turn, history, nudge=None):
         agent = Agent(model=_model(), system_prompt=system, callback_handler=None,
                       tools=[propose_trade] if can_trade(me) else [])
         move = agent(prompt, structured_output_model=Move).structured_output
-        if offers:  # Cedar let a tool call through: that offer is the move, whatever the answer said
-            move.move, (move.target, move.tier) = "offer_trade", offers[-1]
-        elif nudge:  # the player's tap is an order, not a hint
+        if not offers and nudge:  # the player's tap is an order, not a hint
             move.move = {"bluff": "bluff", "deflect": "refuse",
                          "push": "offer_trade" if can_trade(me) else "probe"}[nudge]
-            move.tier = turn if move.move == "offer_trade" else move.tier
-        elif can_trade(me) and turn > 1:  # the prompt orders an offer from turn 2; the model often forgets
-            move.move, move.tier = "offer_trade", turn
+        elif not offers and can_trade(me) and turn > 1:  # the prompt orders an offer; the model often forgets
+            move.move = "offer_trade"
+        if move.move == "offer_trade" and not offers:  # ask Cedar before the handler does, so no wasted offer
+            for name in [move.target, *others.split(", ")]:
+                if propose_trade(target=name, tier=turn).startswith("pending"):
+                    break
+        if offers:  # Cedar let an offer through: that offer is the move, whatever the answer said
+            move.move, (move.target, move.tier) = "offer_trade", offers[0]
     except Exception as e:  # a failed model call must not end the game
         print(f"  ! {me.name}'s elf failed: {type(e).__name__}: {e}")
         return Move(move="refuse", line="...", target=next(n for n in players if n != me.name))
     move.line = trim(move.line)
+    named = next((n for n in players if move.line.startswith(n)), None)
+    if named:  # an offer steered by Cedar keeps its line on target
+        move.line = move.target + move.line[len(named):]
     return move
