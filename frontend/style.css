@@ -152,6 +152,6 @@ select{min-height:44px;width:100%;background:var(--pn);color:var(--tx);border:3p
 .theme.quit,.r[data-theme="day"] .theme.quit{color:var(--mu)}
 .rules.ask{width:min(460px,calc(100vw - 32px))}.ask h2{margin:0;font-size:22px}
 .ask .go{margin-top:0}.ask .go .bt{min-width:170px;min-height:48px;font-size:16px}
-/* right column: two equal boxes, same gap as between the columns; the row grows to fit the taller one */
-.board>.right{display:grid;grid-template-rows:1fr 1fr;gap:20px}.board>.right>.pn{margin:0!important}
-.el3.tri>div:nth-child(1){margin-top:200px}
+/* right column: the same gap as between the columns */
+.board>.right{gap:20px}.board>.right>.pn{margin:0!important}
+@media(min-width:601px){.ribwrap{top:70px}.rib{font-size:48px;padding:16px 60px 14px;letter-spacing:4px}.rib:before,.rib:after{width:46px;top:15px}.rib:before{left:-37px}.rib:after{right:-37px}}
