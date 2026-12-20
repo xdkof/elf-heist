@@ -1,7 +1,7 @@
 # HTTP API
 
-One endpoint. `POST` a JSON object with `content-type: application/json`. Local: `make local`, then `http://127.0.0.1:8000/`.
-Fields are additive-only. Full example views: `frontend/sample_state.json`.
+The API has one endpoint. `POST` a JSON object with `content-type: application/json`. For local use, run `make local`,
+then use `http://127.0.0.1:8000/`. You can add fields, but never rename or remove one. Full example views: `frontend/sample_state.json`.
 
 ## Requests
 Every action except `new` also needs `game_id` and `token`.
@@ -44,14 +44,16 @@ reveal    only when phase is "reveal":
 `{"error": str}` with status 400 (bad request, or `busy, try again` when another write won) or 500 (`internal error`).
 The local server answers a wrong content type or method with a plain HTML error.
 
-The local server sends no CORS headers and does not answer `OPTIONS`: serve the page from `frontend/` at
-`http://127.0.0.1:8000/`. A dev server on another port cannot call it. The Lambda handler does send CORS headers.
+The local server sends no CORS headers and does not answer `OPTIONS`. Serve the page from `frontend/` at
+`http://127.0.0.1:8000/`. A dev server on another port cannot call it. The Lambda handler sends CORS headers.
 
 ## Polling rules
-- Send `state` about once a second while the game is in `play` or `guess`; stop at `reveal`.
+- Send `state` about once a second while the game is in `play` or `guess`. Stop at `reveal`.
 - A card not tapped within its `ms_left` counts as no.
-- `turn` is allowed only in `play` with `waiting` false. Only one tab should send it. It takes several seconds: show a spinner.
-- `busy, try again` is not a failure. On `turn` another tab already started it: poll. On `tap` or `guess` (already retried once by the server) send the same request again.
-- A nudge steers your own elf for the next turn only; the last one sent wins. Sent while a turn is running, it
-  applies to the turn after. It is not in the view, so remember the tapped button on the page. Only in `play`.
-- There is no spectator view: a token shows that player's secret.
+- Send `turn` only in `play` with `waiting` false. Only one tab should send it. It takes several seconds, so show a spinner.
+- `busy, try again` is not a failure. On `turn`, another tab already started the turn, so poll.
+- On `tap` or `guess`, send the same request again. The server already tried it one more time.
+- A nudge steers your own elf for the next turn only. The last nudge that you send wins.
+- If you send a nudge during a turn, it applies to the next turn. Send a nudge only in `play`.
+- The view does not contain the nudge, so the page must remember the tapped button.
+- There is no spectator view. A token shows the secret of its player.

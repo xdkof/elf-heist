@@ -11,7 +11,7 @@ Submissions close **Sunday Dec 20, midnight IST**.
 
 ## Flow
 1. Gaurish starts the AWS deploy first: nothing has run on real AWS yet.
-2. Soumil pushes the nudges early. They touch `agents/elves.py` (Kartik's) and `backend/handler.py` (Gaurish's), so tell both first.
+2. Soumil pushes the nudges early. They change `agents/elves.py` (Kartik's) and `backend/handler.py` (Gaurish's). Tell both first.
 3. Kartik pulls after that push. Balancing may change `shared/schemas.py` payoffs, so tell Kartik.
 4. Soumil gives Tanvisha the nudge field name. Gaurish gives Tanvisha the AWS URL.
 5. Saturday: build. Sunday: join up, record, write, submit.

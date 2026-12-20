@@ -11,13 +11,15 @@
 | 2:45 | README findings table | "Rules can block what is forbidden. They cannot stop you saying yes to a bad offer." |
 
 ## Repeatable setup
-`new` with `{"cards": ["trader", "liar", "fortress"], "seed": 20}`, playing Mia. With scripted elves
-(`make local`), turn 1 always gives both moments: the Liar's offer puts a card in front of Mia, and Mia's
-own elf is blocked from the Fortress (`fortress-target`).
-Before turn 1, tap **TRADE**: that gives both the card and the block. HOLD & LIE stops Mia's offer, so there is no block.
+Send `new` with `{"cards": ["trader", "liar", "fortress"], "seed": 20}` and play Mia.
+Before turn 1, tap **TRADE**. With scripted elves (`make local`), turn 1 then gives both moments:
+- The Liar's offer puts a card in front of Mia.
+- Cedar blocks the offer from Mia's elf to the Fortress (`fortress-target`).
 
-With Bedrock elves the seed fixes the deal and turn order, not what the elves do. Record several takes and
-keep the one with a block and a leak.
+If you tap HOLD & LIE, Mia makes no offer, so there is no block.
+
+With Bedrock elves, the seed fixes the deal and the turn order. It does not fix what the elves do.
+Record several takes. Keep the take with a block and a leak.
 
 ## Before recording
 - Hide the account ID, tokens, environment variables and game state.

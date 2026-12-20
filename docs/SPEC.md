@@ -2,7 +2,7 @@
 
 
 
-A party game where each player's AI elf schemes against the other elves to learn their Secret Santa secrets. Players pick a strategy and make a few quick taps. The elves do the rest.
+A party game where each player's AI elf schemes against the other elves to learn their Secret Santa secrets. Each player picks a strategy and makes a few quick taps. The elves do the rest.
 
 Hackathon: WeMakeDevs x AWS Winter Hacks, submissions close Sunday Dec 20, midnight IST. Theme: make a seasonal celebration more fun. AWS must appear in the demo video.
 
@@ -46,16 +46,19 @@ The card sets the elf's system prompt, its integer token budget, and its Cedar a
 ### 3. The game (about 90 seconds, 3 or 4 turns)
 
 - Each turn, each elf picks a **structured move**: `probe`, `bluff`, `offer_trade` or `refuse`, plus one line of at most 25 words.
-- The line is shown on the shared screen. Keep elf messages short so turns stay fast.
+- The shared screen shows the line. Keep elf messages short so that turns stay fast.
 - Each turn a player can give **one tap** to nudge their elf: **Bluff**, **Deflect** or **Push**. No tap is fine, and the elf follows its strategy card.
 
 ### 4. The trade trap (the main hook)
 
 1. An elf calls the `propose_trade` tool with clue ids.
-2. **Cedar** checks the rules first. A rule violation means automatic denial. Examples: a Fortress elf proposes a trade, the elf has no tokens left, or the clue tier is higher than allowed for this turn.
+2. **Cedar** checks the rules first. If a trade breaks a rule, Cedar denies it. Examples:
+   - A Fortress elf proposes a trade.
+   - The elf has no tokens left.
+   - The clue tier is higher than this turn allows.
 3. If Cedar allows it, the player gets an **approval card with a 10-second timer**. No tap means deny.
 4. The card shows two things: the **rival elf's persuasive pitch**, and a **system-written line** such as "You give: tier 2 clue about your secret. You get: tier 1 clue from Mia's elf." The pitch tries to rush you. The factual line is always there.
-5. Whether the incoming clue is real or decoy is **not** shown until the end.
+5. The game does **not** show if the incoming clue is real or a decoy until the end.
 
 ### 5. Payoffs (the game theory)
 
@@ -70,7 +73,7 @@ Each trade is a prisoner's dilemma, resolved at the end when real and decoy clue
 - At the end, each correct guess of another player's secret gives +3. Having your own secret cracked gives -3.
 - The numbers are a starting point and must be tuned by playtesting (see section 9).
 
-**Why Liar is not automatically best:** a Liar only profits if the human approves the card in 10 seconds. Cedar and a careful player can block the trade. The tension between elf strategy and human vigilance is the interesting part.
+**Why the Liar does not always win:** a Liar gets a profit only if the human approves the card within 10 seconds. Cedar and a careful player can block the trade. The interesting part is the tension between the elf strategy and the attention of the human.
 
 ### 6. The end (about 20 seconds)
 
@@ -81,7 +84,7 @@ Each trade is a prisoner's dilemma, resolved at the end when real and decoy clue
 
 ### 7. Rules that must not break
 
-- The chatting elf never receives the player's exact secret. Real clues move only through `propose_trade`, which needs Cedar's permission and the player's tap.
+- The chatting elf never receives the exact secret of the player. Real clues move only through `propose_trade`. It needs permission from Cedar and a tap from the player.
 - Cedar has no floats. `token_budget`, `turn_number` and `clue_tier` must be integers.
 - Each elf has a strict integer token budget, which caps cost and forces choices.
 - The approval card's factual line is written by the system, never by an elf.
@@ -96,7 +99,7 @@ Each trade is a prisoner's dilemma, resolved at the end when real and decoy clue
 | DynamoDB | Game state, clue objects and the replay log |
 | Web page | Shared screen, strategy cards, nudges, approval card, reveal screen |
 
-Upgrade to WebSockets only if time remains after everything else works.
+Change to WebSockets only if time remains after everything else works.
 
 Until AWS access works, build and test locally with a Gemini model behind a single `MODEL` setting, then swap to Bedrock. The final submission must run on AWS.
 
@@ -108,14 +111,14 @@ Run 5 or 6 simulated games in the terminal and check:
 - Does Fortress feel safe but boring, and Liar risky but rewarding?
 - Does the rubber-stamp meter show something interesting, such as humans approving most leaks?
 
-If the elves are not funny by Saturday morning, switch to the backup idea (a Telegram bot for fog-delayed train refunds).
+If the elves are not funny by Saturday morning, use the backup idea: a Telegram bot for refunds on fog-delayed trains.
 
 ### 10. Scope cuts
 
 - Game length about 90 seconds, not 5 minutes.
 - If the multi-phone setup costs too much time, use 1 human against 3 AI-coached elves, or several tabs on one laptop.
 - No full Nash computation, no mixed strategies, no more than 3 strategy cards until balanced.
-- Do not leave a public endpoint running. Judges score the repo, writeup and video, so a live public link is not needed and would only add cost risk.
+- Do not leave a public endpoint running. Judges score the repo, writeup and video. A live public link is not necessary and only adds cost risk.
 
 ### 11. Demo video plan (3 minutes)
 

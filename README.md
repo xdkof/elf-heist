@@ -1,22 +1,23 @@
 # Elf Heist
 
-A single-player Secret Santa game where your AI elf schemes against bot elves to find out what they bought.
-Built for WeMakeDevs x AWS Winter Hacks.
+Elf Heist is a single-player Secret Santa game. Your AI elf schemes against bot elves to learn what they bought.
+We built it for WeMakeDevs x AWS Winter Hacks.
 
-Elves bluff, probe and offer to swap clues. [Cedar](https://www.cedarpolicy.com/) decides whether a swap is
-allowed at all. If it is, the player has **10 seconds** to approve it. The rival elf's pitch tries to rush
-you; a line written by the system says what you actually give. The reveal shows how often you rubber-stamped
-a real leak.
+Elves bluff, probe and offer to swap clues. [Cedar](https://www.cedarpolicy.com/) decides whether the rules
+allow a swap. If they do, you have **10 seconds** to approve it. The rival elf's pitch tries to rush you.
+A line that the system writes says what you give. The reveal shows how often you approved a real leak
+without care.
 
 ## How a game goes
-1. You and 2 or 3 bot players each get a secret gift (out of 8) and a strategy card. In the web game rival cards are
-   random and can repeat.
-2. Three turns. Each elf makes one move (probe, bluff, offer a swap, refuse) and says one line.
-   Before each turn you pick **trade** (offer a swap to both rivals; only a Fortress can refuse) or **hold and lie**
-   (brag, no trade). A Fortress can only hold.
-3. An allowed swap needs a yes from both sides. You get an approval card, where no tap means no. Bot seats
-   answer at random, but never refuse their own offer.
-4. Everyone guesses the other gifts. A right guess is +3; having yours cracked is -3.
+1. You and 2 or 3 bot players each get a secret gift (out of 8) and a strategy card. In the web game, rival
+   cards are random and can repeat.
+2. The game has three turns. In each turn, each elf makes one move (probe, bluff, offer a swap, refuse) and
+   says one line. Before each turn, you pick one of two options:
+   - **trade**: your elf offers a swap to both rivals. Only a Fortress can refuse.
+   - **hold and lie**: your elf brags and does not trade. A Fortress can only hold.
+3. An allowed swap needs a yes from both sides. You get an approval card. If you do not tap, the answer is no.
+   Bot seats answer at random, but they never refuse their own offer.
+4. Everyone guesses the other gifts. A right guess gives +3. If a player guesses your gift, you get -3.
 
 | Card | What the elf does |
 | --- | --- |
@@ -24,10 +25,10 @@ a real leak.
 | Trader | Swaps real clues |
 | Liar | Hands over decoys that look real |
 
-Swaps score nothing by themselves. A real clue helps you guess; a decoy sends you the wrong way.
+A swap gives no points. A real clue helps you guess. A decoy sends you the wrong way.
 
 ## What we found: the Liar wins when you rubber-stamp
-Scripted games, 4000 per row, one Trader, one Liar, one Fortress. Average score per game:
+We ran scripted games with one Trader, one Liar and one Fortress, 4000 games per row. Average score per game:
 
 | Players approve | Trader | Liar | Fortress |
 | --- | --- | --- | --- |
@@ -36,9 +37,9 @@ Scripted games, 4000 per row, one Trader, one Liar, one Fortress. Average score 
 | 90% of cards | -1.54 | +1.80 | +0.02 |
 
 Cedar stops swaps that break the rules. It cannot tell a player that a permitted swap is a bad idea.
-The more often people tap yes, the more the Liar takes. It collects real clues and cracks secrets, its decoys
-send others wrong, and its own gift does not leak. Swaps used to score points too, which made this far worse,
-so we removed them.
+When people tap yes more often, the Liar takes more. It collects real clues and cracks secrets. Its decoys
+send others the wrong way, and its own gift does not leak. At first, swaps also gave points, which made
+this effect much worse. We removed those points.
 
 ## Built with
 | Part | Job |
@@ -49,12 +50,13 @@ so we removed them.
 | Amazon DynamoDB | Game state, with a version check on every write |
 | AWS CloudFormation, AWS Budgets | Deployment and a $10 alert |
 
-Guard rails: an elf's prompt never contains its own player's secret or clue text, clues move only after
-Cedar allows it and both players approve (bot seats approve at random), and the approval card's factual
-line is never written by a model.
+Guard rails:
+- An elf's prompt never contains the secret or clue text of its own player.
+- Clues move only after Cedar allows the swap and both players approve. Bot seats approve at random.
+- A model never writes the factual line on the approval card.
 
 ## Run it
-Needs Python 3.12. No AWS account is needed: without `MODEL` the elves are scripted.
+You need Python 3.12. You do not need an AWS account. Without `MODEL`, the elves follow a script.
 
     python3.12 -m venv .venv
     .venv/bin/pip install -r requirements.txt
@@ -63,7 +65,7 @@ Needs Python 3.12. No AWS account is needed: without `MODEL` the elves are scrip
     make local                                    # web game on http://127.0.0.1:8000
 
 **To play in the browser,** run `make local` and open http://127.0.0.1:8000. The screen is in
-[frontend/](frontend/), plain JavaScript with no build step.
+[frontend/](frontend/). It is plain JavaScript with no build step.
 
 For Bedrock elves, set `AWS_BEARER_TOKEN_BEDROCK` and `MODEL=mantle:qwen.qwen3-32b`.
 API: [docs/API.md](docs/API.md). Deploying: [infra/README.md](infra/README.md).
