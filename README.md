@@ -3,6 +3,8 @@
 Elf Heist is a single-player Secret Santa game. Your AI elf schemes against bot elves to learn what they bought.
 We built it for WeMakeDevs x AWS Winter Hacks.
 
+**Demo video:** https://youtu.be/1Z1bi-lPqug
+
 Elves bluff, probe and offer to swap clues. [Cedar](https://www.cedarpolicy.com/) decides whether the rules
 allow a swap. If they do, you have **10 seconds** to approve it. The rival elf's pitch tries to rush you.
 A line that the system writes says what you give. The reveal shows how often you approved a real leak
