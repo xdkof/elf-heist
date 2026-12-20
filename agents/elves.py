@@ -147,7 +147,9 @@ def llm_move(me, players, turn, history, nudge=None):
     prompt = (f"You are {me.name}; never talk to yourself. Turn {turn} of {TURNS}. target must be one of: {others}. To trade, call propose_trade first, then answer offer_trade; cedar_denied means the rules block that trade, so try someone else. Trade tokens left: {me.token_budget}. "
               f"Highest clue tier allowed now: {turn}.\nClues handed to you (some may be fakes): {heard or 'none'}.\nSo far:\n{said or '(nothing yet)'}\n{order}Your move.")
     try:
-        propose_trade, offers = trade_tool(me, players, turn)
+        waiting = {t.target if t.player == me.name else t.player for t in history
+                   if t.turn == turn and t.result == "pending" and me.name in (t.player, t.target)}
+        propose_trade, offers = trade_tool(me, players, turn, waiting)
         agent = Agent(model=_model(), system_prompt=system, callback_handler=None,
                       tools=[propose_trade] if can_trade(me) else [])
         move = agent(prompt, structured_output_model=Move).structured_output

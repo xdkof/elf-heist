@@ -15,6 +15,7 @@ from shared.schemas import Clue, Move, Player, TurnLog
 p = new_game(["trader", "liar", "fortress"], random.Random(1))
 propose_trade, offers = trade_tool(p["Mia"], p, 1)
 
+assert trade_tool(p["Mia"], p, 1, {"Kabir"})[0](target="Kabir", tier=1) == "repeat"
 assert propose_trade.tool_name == "propose_trade"
 assert propose_trade(target="Zoya", tier=1) == "cedar_denied fortress-target"
 assert propose_trade(target="Kabir", tier=2) == "cedar_denied tier-early"
