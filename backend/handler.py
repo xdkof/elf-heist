@@ -106,7 +106,9 @@ def new(body):
 def finish_trade(state, players, trade, approved):
     proposal = TradeProposal(**trade["proposal"])
     result, reason = settle(players, proposal, trade["turn"], approved)
-    state["history"][trade["log"]].update(result=result, reason=reason)
+    said_no = [n for n, ok in trade["taps"].items() if ok is False]
+    denied_by = (said_no[0] if said_no else "timeout") if result == "player_denied" else ""
+    state["history"][trade["log"]].update(result=result, reason=reason, denied_by=denied_by)
 
 
 def expire(state, players):
@@ -137,8 +139,10 @@ def set_nudge(game_id, state, me, body):
     pick = body.get("nudge")
     if state["phase"] != "play":
         raise BadRequest("not time to nudge")
-    if pick not in list(NUDGES):
-        raise BadRequest("nudge: bluff, deflect or push")
+    if pick is None:
+        pick = ""  # null clears the nudge: the next turn runs with none
+    elif pick not in list(NUDGES):
+        raise BadRequest("nudge: bluff, deflect, push or null to clear")
     key = nudge_key(game_id, me)
     if not store.save(key, (store.load(key) or (0, ""))[0], pick):
         raise Conflict("busy, try again")
@@ -184,7 +188,8 @@ def take_turn(game_id, state, players):
             if name in state["tokens"]:
                 trade["taps"][name] = None
             else:
-                ok = rng.random() < BOT_APPROVE
+                # a bot never refuses its own offer; the draw still happens so seeded games stay the same
+                ok = rng.random() < BOT_APPROVE or name == p.name
                 trade["taps"][name] = ok  # bot coin flips stay out of the rubber-stamp meter
         state["pending"].append(trade)
         resolve(state, players, trade)
@@ -248,13 +253,15 @@ def view(game_id, state, me):
     out = {"game_id": game_id, "phase": state["phase"], "turn": state["turn"], "turns": TURNS,
            "players": list(players), "gifts": list(GIFTS),
            # a denial reason can name a hidden card, so only the two elves involved see it
-           "history": [t if me in (t["player"], t["target"]) else {**t, "reason": ""} for t in state["history"]],
+           "history": [t if me in (t["player"], t["target"]) else {**t, "reason": "", "denied_by": ""}
+                       for t in state["history"]],
            "you": {"name": me, "card": mine.strategy, "secret": asdict(mine.secret),
                    "tokens": mine.token_budget, "guessed": me in state["guesses"],
                    "clues": [{"from": c.owner, "tier": c.tier, "text": c.text} for c in mine.received]},
            "cards": cards, "waiting": bool(state["pending"])}
     if state["phase"] == "reveal":
         out["reveal"] = {
+            "guesses": state["guesses"].get(me, {}),
             "players": [{"name": p.name, "card": p.strategy, "gift": p.secret.gift, "score": p.score,
                          "got": [{"text": c.text, "real": c.real} for c in p.received]}
                         for p in players.values()],

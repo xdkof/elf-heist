@@ -13,7 +13,7 @@ Every action except `new` also needs `game_id` and `token`.
 | `turn` | | view |
 | `tap` | `trade_id` (from a card), `approve` (only `true` approves) | view |
 | `guess` | `guesses`: `{other player's name: gift}`, one for every other player | view |
-| `nudge` | `nudge`: `bluff`, `deflect` or `push` | view |
+| `nudge` | `nudge`: `bluff`, `deflect`, `push` or `null` (clears it) | view |
 
 Seats are `Mia`, `Kabir`, `Zoya`, then `Arjun`, in the order of `cards`.
 
@@ -25,16 +25,18 @@ turn      int, 0 before the first turn
 turns     int
 players   [name]
 gifts     [gift]                      the closed list to guess from
-history   [{turn, player, move, line, target, result, reason}]
+history   [{turn, player, move, line, target, result, reason, denied_by}]
           move: probe | bluff | offer_trade | refuse
           result: "" | pending | traded | player_denied | cedar_denied | repeat | invalid_move
           reason: Cedar rule ids, comma separated; filled only for the two elves involved
+          denied_by: for player_denied, who said no or "timeout"; same visibility as reason
 you       {name, card, secret: {gift, recipient}, tokens, guessed: bool,
            clues: [{from, tier, text}]}
 cards     [{trade_id, partner, pitch, fact, ms_left}]   your open approval cards
 waiting   bool                        some card (anyone's) is still open
 reveal    only when phase is "reveal":
           {players: [{name, card, gift, score, got: [{text, real}]}],
+           guesses: {other player's name: your guess},
            rubber_stamp: {asked, approved, leaked, avg_tap_ms}}
 ```
 
