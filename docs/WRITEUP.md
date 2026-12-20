@@ -19,7 +19,7 @@ CloudFormation and a $10 budget alert.
 grows as approvals go up, largely because real clues win the guessing round and decoys spoil it. Bedrock's runtime API refused every model we tried from our account in Mumbai; the
 Mantle endpoint worked.
 
-**AI coding tools used:** Claude Code. ElevenLabs for the demo video's music.
+**AI coding tools used:** Claude Code. ElevenLabs for the demo video's music and Santa's laugh.
 
 **Repository:** https://github.com/xdkof/elf-heist
 
