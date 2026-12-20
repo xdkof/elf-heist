@@ -90,7 +90,18 @@ select{min-height:44px;width:100%;background:var(--pn);color:var(--tx);border:3p
 .bub{min-height:84px;font-size:15px}
 @media(max-width:999px){.live>.right{order:-1;width:100%}.live>.side{width:100%}}
 .tg.no{white-space:normal}
-.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:36px 24px;max-width:1100px;margin:0 auto}.rules p{margin:0 0 8px;font-size:16px}
+.help{max-width:900px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:30px;text-align:center}
+.help p{margin:0 0 6px;font-size:15px}.help .goal{font-size:21px;font-weight:700;margin:0}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;width:100%;text-align:left}
+.bignum{font-size:19px;font-weight:700;color:var(--win);margin:2px 0 10px}
+.r[data-theme="day"] .bignum{color:#8E2234}
+.card{display:flex;gap:14px;align-items:center}.card p{margin:8px 0 0}.card .elf{flex:none;animation:none}
+.help .tip{margin:0;max-width:760px}
+.rules{width:min(900px,calc(100vw - 32px));max-height:calc(100vh - 48px);padding:0;border:0;overflow:auto;background:var(--sk1);color:var(--tx);box-shadow:0 0 0 4px #C4344A}
+.rules::backdrop{background:rgba(10,8,30,.65)}
+.rules .help{position:relative;padding:26px 28px;gap:28px}.rules .rib{margin:0;font-size:28px}
+.rules .x{position:absolute;right:16px;top:16px;min-height:32px;padding:0 12px;font-size:13px}
+@media(max-width:700px){.three{grid-template-columns:1fr}}
 .pod>div>div:last-child{min-height:104px} /* same height under every block, so equal scores sit level */
 
 /* ---- fit the window at any zoom: #main is scaled by fit() in app.js ---- */
@@ -98,4 +109,49 @@ select{min-height:44px;width:100%;background:var(--pn);color:var(--tx);border:3p
 #main{position:absolute;left:0;top:0;width:100%;transform-origin:0 0}
 .ct{min-height:0;padding:176px 24px 100px}
 .sr{top:0;left:0} /* keeps the screen-reader line from adding a 1px page scroll */
-#fx,#fx *{pointer-events:none} /* lights, snow, scenery never swallow clicks meant for the buttons */
+#fx,#fx *{pointer-events:none} /* lights, snow, scenery never swallow clicks meant for the buttons *//* ---- speech bubbles and the game board ---- */
+.ct{padding-top:192px}
+.el3{align-items:stretch}.el3>div{justify-content:flex-end}
+.el3 .bub{min-height:0;width:100%;margin:0 0 14px;padding:12px 14px;font-weight:600;line-height:1.35;text-align:center}
+.bub:after{left:50%;bottom:-13px;margin-left:-9px;width:0;height:0;background:none;box-shadow:none;border:9px solid transparent;border-bottom:0;border-top:10px solid #FFFDF6;filter:drop-shadow(0 3px 0 #2B2A55)}
+.el3 .bub.quiet{width:auto;padding:4px 16px;letter-spacing:3px;color:#5D5B88}
+.board{align-items:stretch}.board>.side,.board>.right{display:flex;flex-direction:column;gap:36px}
+.board>.side>.pn,.board>.mid>.pn{height:100%}.board>.right>.pn{margin:0}.board>.right>.pn:last-child{flex:1}
+.board .mid .el3{margin-top:6px}
+#main{z-index:2} /* the scaled page is its own layer: lift it so snow falls behind the panels */
+.ct{padding-top:176px;padding-bottom:110px}
+/* bigger elves fill the stage, and every button answers the pointer */
+.board .el3 .elf{zoom:1.45}.board .el3 .nm{font-size:22px}
+.bt{transition:transform .1s,filter .1s}.bt:not(:disabled):hover{filter:brightness(1.15);transform:translateY(-2px)}.bt:not(:disabled):active{transform:translateY(2px)}
+@media(prefers-reduced-motion:reduce){.bt{transition:none}}
+/* three elves: rivals on top, you below in the middle */
+.el3.tri{align-items:start}
+.el3.tri>div:nth-child(1){grid-area:1/2;margin-top:130px}
+.el3.tri>div:nth-child(2){grid-area:1/1}
+.el3.tri>div:nth-child(3){grid-area:1/3}
+@media(max-width:600px){.el3.tri{gap:6px}.el3.tri>div:nth-child(1){margin-top:90px}}
+.hud.hudl{left:24px;right:auto}
+/* ---- home screen ---- */
+.home{max-width:760px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center}
+.home .tagline{margin:0;font-size:22px;font-weight:700;line-height:1.4;max-width:560px}
+.home .l2{margin:14px 0 0}
+.picks{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;width:100%}
+.pick{display:flex;flex-direction:column;align-items:center;gap:10px;padding:22px 14px;border:0;cursor:pointer;background:var(--pn);color:var(--tx);font:16px/1.35 system-ui,sans-serif;box-shadow:0 -4px 0 0 var(--mu),0 4px 0 0 var(--mu),-4px 0 0 0 var(--mu),4px 0 0 0 var(--mu);transition:transform .1s}
+.pick b{font-size:21px}.pick .elf{zoom:1.3;animation:none}
+.pick:hover{transform:translateY(-4px)}
+.pick[aria-pressed="true"]{box-shadow:0 -4px 0 0 var(--focus),0 4px 0 0 var(--focus),-4px 0 0 0 var(--focus),4px 0 0 0 var(--focus),0 12px 0 0 rgba(0,0,0,.28);transform:translateY(-4px)}
+.pick[aria-pressed="true"] .elf{animation:bob .9s steps(1) infinite}
+.pick:focus-visible{outline:3px solid var(--focus);outline-offset:8px}
+.go{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;margin-top:16px}.go .bt{min-height:58px;min-width:240px;font-size:20px}
+@media(max-width:600px){.picks{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.pick{transition:none}}
+.theme{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;background:none;color:#FFD36B;cursor:pointer;transition:transform .1s}
+.r[data-theme="day"] .theme{color:var(--tx)}
+.theme:hover{transform:scale(1.15)}.theme:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.theme{transition:none}}
+.theme.quit,.r[data-theme="day"] .theme.quit{color:var(--mu)}
+.rules.ask{width:min(460px,calc(100vw - 32px))}.ask h2{margin:0;font-size:22px}
+.ask .go{margin-top:0}.ask .go .bt{min-width:170px;min-height:48px;font-size:16px}
+/* right column: two equal boxes, same gap as between the columns; the row grows to fit the taller one */
+.board>.right{display:grid;grid-template-rows:1fr 1fr;gap:20px}.board>.right>.pn{margin:0!important}
+.el3.tri>div:nth-child(1){margin-top:200px}

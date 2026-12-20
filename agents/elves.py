@@ -21,7 +21,6 @@ STYLE = ("You are loud, petty and theatrical, roasting rivals at a family party.
 # one player tap; written by us, so nothing a player types reaches the prompt
 NUDGES = {
     "bluff": "Your player taps BLUFF: pick bluff and sound certain about something you do not know.",
-    "deflect": "Your player taps DEFLECT: pick refuse and throw the suspicion onto someone else.",
     "push": "Your player taps PUSH: pick offer_trade with tier={turn} and pressure them hard.",
 }
 SCRIPTED_LINES = {"probe": "{target}, is it something woolly?", "bluff": "I already know everything.",
@@ -74,7 +73,7 @@ def scripted_move(me, players, turn, rng, nudge=None):
     if nudge == "push" and not can_trade(me):
         nudge, move = None, "probe"
     elif nudge:
-        move = {"bluff": "bluff", "deflect": "refuse", "push": "offer_trade"}[nudge]
+        move = {"bluff": "bluff", "push": "offer_trade"}[nudge]
     elif can_trade(me) and rng.random() < 0.7:
         move = "offer_trade"
     else:
@@ -154,8 +153,7 @@ def llm_move(me, players, turn, history, nudge=None):
                       tools=[propose_trade] if can_trade(me) else [])
         move = agent(prompt, structured_output_model=Move).structured_output
         if not offers and nudge:  # the player's tap is an order, not a hint
-            move.move = {"bluff": "bluff", "deflect": "refuse",
-                         "push": "offer_trade" if can_trade(me) else "probe"}[nudge]
+            move.move = {"bluff": "bluff", "push": "offer_trade" if can_trade(me) else "probe"}[nudge]
         elif not offers and can_trade(me) and turn > 1:  # the prompt orders an offer; the model often forgets
             move.move = "offer_trade"
         if move.move == "offer_trade" and not offers:  # ask Cedar before the handler does, so no wasted offer

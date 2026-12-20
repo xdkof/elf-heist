@@ -61,6 +61,6 @@ def broken():
 elves._model = broken  # a failed model call becomes a refuse aimed at a real player
 move = elves.llm_move(p["Mia"], p, 2, [])
 assert move.move == "refuse" and move.target in ("Kabir", "Zoya")
-for who, pick in (("Mia", "bluff"), ("Mia", "deflect"), ("Mia", "push"), ("Zoya", "push")):
+for who, pick in (("Mia", "bluff"), ("Mia", "push"), ("Zoya", "push")):
     assert elves.llm_move(p[who], p, 2, [], pick).move == "refuse"  # the prompt builds with every nudge
 print("ok")
