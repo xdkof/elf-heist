@@ -46,3 +46,11 @@ Lambda env: MODEL, TABLE (DynamoDB, string key `id`), AWS_BEARER_TOKEN_BEDROCK.
 ## Bedrock access (Dec 19)
 - `bedrock-runtime` returns "Operation not allowed" for every model tried in ap-south-1. Use the Mantle endpoint (`MODEL=mantle:...`).
 - `qwen.qwen3-32b` playtested well: under 1.5 s a turn.
+
+## Writing style
+
+Write all replies, commit messages, error messages and docs in Simplified
+Technical English. Use the asd-ste100 skill in flavored mode. Use short
+sentences, active voice, no semicolons and no phrasal verbs. Keep hedges.
+Do not change code, file names, commands or quoted text. Do not apply this
+to creative or marketing copy.
