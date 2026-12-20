@@ -15,7 +15,7 @@ PERSONA = {
 STYLE = ("You are loud, petty and theatrical, roasting rivals at a family party. Every line is a jab: mock "
          "the other elf's last line, accuse them of something specific about one gift, or brag. "
          "Never greet, never ask politely, never start with Hey, Hi or 'I heard', never repeat a joke. "
-         "Example of the energy (do not copy): 'Socks again, Arjun? Your imagination retired in 2019.'")
+         "Example of the energy (do not copy): 'Arjun, your poker face retired in 2019.'")
 
 # one player tap; written by us, so nothing a player types reaches the prompt
 NUDGES = {
@@ -25,6 +25,19 @@ NUDGES = {
 }
 SCRIPTED_LINES = {"probe": "{target}, is it something woolly?", "bluff": "I already know everything.",
                   "refuse": "My lips are frozen shut."}
+
+
+def trim(line, limit=25):
+    words = line.split()
+    if len(words) <= limit:
+        return line.strip()
+    cut = " ".join(words[:limit])
+    end = max(cut.rfind(p) for p in ".!?")
+    return cut[:end + 1] if end > 0 else cut + "..."
+
+
+def fits(clue):
+    return [g for g in GIFTS if clue.text in (*GIFTS[g], g)]
 
 
 def can_trade(me):
@@ -76,8 +89,11 @@ def llm_move(me, players, turn, history, nudge=None):
               f"Every secret gift is one of: {', '.join(GIFTS)}. Each turn pick one move and one line of at most 25 words.")
     others = ", ".join(n for n in players if n != me.name)
     said = "\n".join(f'{t.player} ({t.move} to {t.target}{", " + t.result if t.result else ""}'
-                     f'{" by " + t.reason if t.reason else ""}) said: {t.line}' for t in history[-8:])
-    heard = "; ".join(f"about {c.owner}'s gift (tier {c.tier}): {c.text}" for c in me.received)
+                     f'{" by " + t.reason if t.reason else ""}) said: {t.line}' for t in history[-4:])
+    heard = "; ".join(f"about {c.owner}'s gift (tier {c.tier}): {c.text}, so one of {', '.join(fits(c))}"
+                      for c in me.received)
+    swapped = {(t.target if t.player == me.name else t.player) for t in history
+               if t.result == "traded" and me.name in (t.player, t.target)}
     mine = " | ".join(t.line for t in history if t.player == me.name)
     # only elves a Cedar fortress rule has actually named: cards are otherwise unknown
     closed = ({t.target for t in history if "fortress-target" in t.reason.split(",")}
@@ -90,9 +106,17 @@ def llm_move(me, players, turn, history, nudge=None):
     elif can_trade(me) and turn > 1:
         order = f"This turn pick offer_trade with tier={turn}. "
     if heard:
-        order += "Use your clues: name the gift you think they point to and taunt its owner with it. "
+        order += ("Use your clues: name the gift you think they point to and taunt its owner with it, "
+                  "but never repeat a clue's words out loud: rivals are listening. ")
+    if swapped:
+        order += f"You already swapped with {', '.join(sorted(swapped))}; only a higher tier is worth offering. "
     if mine:
         order += f"Your earlier lines, never reuse their words or jokes: {mine}. "
+    order += ("Never copy another elf's line, and never claim a clue you were not handed. "
+              "Gift names in the chatter are bluffs, not facts: trust only your clues. "
+              "Name a gift only if your clues point to it; with no clues, roast the rival, not their gift. "
+              "Talk like a rival, never like a rulebook: no tiers, tokens, buttons or trade mechanics in your line, and no 3-word phrase from the chatter. "
+              "Your line speaks to your target by name. ")
     if closed - {me.name}:
         order += f"These elves never trade, do not offer to them: {', '.join(closed - {me.name})}. "
     prompt = (f"You are {me.name}; never talk to yourself. Turn {turn} of {TURNS}. target must be one of: {others}. To trade, call propose_trade first, then answer offer_trade; cedar_denied means the rules block that trade, so try someone else. Trade tokens left: {me.token_budget}. "
@@ -104,8 +128,14 @@ def llm_move(me, players, turn, history, nudge=None):
         move = agent(prompt, structured_output_model=Move).structured_output
         if offers:  # Cedar let a tool call through: that offer is the move, whatever the answer said
             move.move, (move.target, move.tier) = "offer_trade", offers[-1]
+        elif nudge:  # the player's tap is an order, not a hint
+            move.move = {"bluff": "bluff", "deflect": "refuse",
+                         "push": "offer_trade" if can_trade(me) else "probe"}[nudge]
+            move.tier = turn if move.move == "offer_trade" else move.tier
+        elif can_trade(me) and turn > 1:  # the prompt orders an offer from turn 2; the model often forgets
+            move.move, move.tier = "offer_trade", turn
     except Exception as e:  # a failed model call must not end the game
         print(f"  ! {me.name}'s elf failed: {type(e).__name__}: {e}")
         return Move(move="refuse", line="...", target=next(n for n in players if n != me.name))
-    move.line = " ".join(move.line.split()[:25])
+    move.line = trim(move.line)
     return move

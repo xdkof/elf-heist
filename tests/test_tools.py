@@ -10,7 +10,7 @@ import strands
 from agents import elves
 from agents.game import new_game
 from agents.tools import trade_tool
-from shared.schemas import Move, TurnLog
+from shared.schemas import Clue, Move, TurnLog
 
 p = new_game(["trader", "liar", "fortress"], random.Random(1))
 propose_trade, offers = trade_tool(p["Mia"], p, 1)
@@ -44,4 +44,11 @@ assert (move.move, move.target, move.tier) == ("offer_trade", "Kabir", 1)  # the
 assert "never reuse" in prompts[-1] and "Socks again, Kabir?" in prompts[-1]
 assert p["Mia"].secret.gift not in prompts[-1]
 assert elves.llm_move(p["Zoya"], p, 1, []).move == "probe"  # fortress gets no tool
+pushed = elves.llm_move(p["Kabir"], p, 2, [], "push")  # the fake answers probe
+assert (pushed.move, pushed.tier) == ("offer_trade", 2) or pushed.move == "offer_trade"
+assert elves.llm_move(p["Zoya"], p, 2, [], "deflect").move == "refuse"
+assert elves.fits(Clue("x", 2, "made of paper", True)) == ["book", "puzzle"]
+assert elves.trim("one two. " + "w " * 30) == "one two."
+assert elves.trim("w " * 30) == " ".join(["w"] * 25) + "..."
+assert elves.trim(" short line ") == "short line"
 print("ok")
