@@ -9,9 +9,11 @@ you; a line written by the system says what you actually give. The reveal shows 
 a real leak.
 
 ## How a game goes
-1. You and 2 or 3 bot players each get a secret gift (out of 8) and a strategy card.
+1. You and 2 or 3 bot players each get a secret gift (out of 8) and a strategy card. In the web game rival cards are
+   random and can repeat.
 2. Three turns. Each elf makes one move (probe, bluff, offer a swap, refuse) and says one line.
-   You can nudge your own elf: **bluff**, **deflect** or **push**.
+   Before each turn you pick **trade** (offer a swap to both rivals; only a Fortress can refuse) or **hold and lie**
+   (brag, no trade). A Fortress can only hold.
 3. An allowed swap needs a yes from both sides. You get an approval card, where no tap means no. Bot seats
    answer at random, but never refuse their own offer.
 4. Everyone guesses the other gifts. A right guess is +3; having yours cracked is -3.

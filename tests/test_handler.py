@@ -116,18 +116,20 @@ def spy(me, players, turn, rng, nudge=None):
 
 
 handler.scripted_move = spy
-call(action="nudge", nudge="bluff", **auth)
-call(action="nudge", nudge="deflect", **auth)  # the last tap wins
+call(action="nudge", nudge="push", **auth)
+call(action="nudge", nudge="bluff", **auth)  # the last tap wins
 call(action="nudge", nudge=None, **auth)  # null clears it again
-call(action="nudge", nudge="deflect", **auth)
+call(action="nudge", nudge="bluff", **auth)
 for _ in range(3):
     call(action="turn", **auth)
-assert seen == ["deflect", None, "push"]
+assert seen == ["bluff", None, "push"]
+for card in call(action="state", **auth)["cards"]:  # the TRADE on turn 3 leaves a card to answer
+    call(action="tap", trade_id=card["trade_id"], approve=False, **auth)
 call(400, action="nudge", nudge="push", **auth)  # the game has moved on to guessing
 handler.scripted_move = stub
 
 players = handler.new_game(["trader", "liar", "fortress"], handler.random.Random(1))
-for name, move in (("bluff", "bluff"), ("deflect", "refuse"), ("push", "offer_trade")):
+for name, move in (("bluff", "bluff"), ("push", "offer_trade")):
     assert elves.scripted_move(players["Mia"], players, 1, handler.random.Random(1), name).move == move
 assert elves.scripted_move(players["Zoya"], players, 1, handler.random.Random(1), "push").move == "probe"
 
@@ -143,6 +145,30 @@ while v["cards"]:
     v = call(action="tap", trade_id=v["cards"][0]["trade_id"], approve=False, **auth)
 assert {t["denied_by"] for t in v["history"] if t["result"] == "player_denied"} == {"Mia"}
 handler.BOT_APPROVE, handler.scripted_move = 1.0, stub
+
+# TRADE offers both rivals: the Fortress is refused by Cedar, a bot cannot refuse, you still decide
+handler.BOT_APPROVE = 0.0
+made = call(action="new", cards=["trader", "liar", "fortress"])
+auth = {"game_id": made["game_id"], "token": made["tokens"]["Mia"]}
+handler.scripted_move = elves.scripted_move
+call(action="nudge", nudge="push", **auth)
+v = call(action="turn", **auth)
+mine = {t["target"]: t for t in v["history"] if t["player"] == "Mia"}
+assert set(mine) == {"Kabir", "Zoya"} and mine["Zoya"]["reason"] == "fortress-target"
+assert mine["Kabir"]["result"] in ("pending", "repeat") and [c["partner"] for c in v["cards"]] == ["Kabir"]
+assert not v["you"]["clues"]  # nothing moves before your tap
+handler.BOT_APPROVE, handler.scripted_move = 1.0, stub
+
+# two cards at once: the second gets its own 10 seconds once the first is answered
+made = call(action="new", cards=["trader", "trader", "trader"])
+auth = {"game_id": made["game_id"], "token": made["tokens"]["Mia"]}
+handler.scripted_move = elves.scripted_move
+call(action="nudge", nudge="push", **auth)
+v = call(action="turn", **auth)
+assert len(v["cards"]) == 2 and v["cards"][0]["ms_left"] <= handler.TAP_MS < v["cards"][1]["ms_left"]
+v = call(action="tap", trade_id=v["cards"][0]["trade_id"], approve=True, **auth)
+assert len(v["cards"]) == 1 and handler.TAP_MS - 500 < v["cards"][0]["ms_left"] <= handler.TAP_MS
+handler.scripted_move = stub
 
 raw = json.dumps({"action": "state", **auth}).encode()
 out = handler.lambda_handler({"body": base64.b64encode(raw).decode(), "isBase64Encoded": True}, None)

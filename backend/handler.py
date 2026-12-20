@@ -13,7 +13,7 @@ import time
 import traceback
 from dataclasses import asdict
 
-from agents.elves import MODEL, NUDGES, llm_move, scripted_move
+from agents.elves import MODEL, NUDGES, can_trade, llm_move, scripted_move
 from agents.game import bot_guess, new_game, propose, rubber_stamp, score_guesses, settle
 from shared.schemas import GIFTS, TOKEN_BUDGET, TURNS, approval_fact, Clue, Player, Secret, TradeProposal, TurnLog
 
@@ -142,7 +142,7 @@ def set_nudge(game_id, state, me, body):
     if pick is None:
         pick = ""  # null clears the nudge: the next turn runs with none
     elif pick not in list(NUDGES):
-        raise BadRequest("nudge: bluff, deflect, push or null to clear")
+        raise BadRequest("nudge: bluff, push or null to clear")
     key = nudge_key(game_id, me)
     if not store.save(key, (store.load(key) or (0, ""))[0], pick):
         raise Conflict("busy, try again")
@@ -167,36 +167,49 @@ def take_turn(game_id, state, players):
         nudge = used.get(p.name, (0, None))[1]
         move = (llm_move(p, players, turn, history, nudge) if MODEL
                 else scripted_move(p, players, turn, rng, nudge))
-        entry = TurnLog(turn, p.name, move.move, move.line, move.target)
-        history.append(entry)
-        state["history"].append(asdict(entry))
-        if move.move != "offer_trade":
-            continue
-        proposal = TradeProposal(p.name, move.target, move.tier)
-        entry.result, entry.reason = propose(players, proposal, turn)
-        pair = {p.name, move.target}
-        if entry.result == "pending" and any(
-                {t["proposal"]["proposer"], t["proposal"]["target"]} == pair and t["proposal"]["tier"] == move.tier
-                for t in state["pending"]):
-            entry.result = "repeat"  # that swap is already on a card
-        state["history"][-1].update(result=entry.result, reason=entry.reason)
-        if entry.result != "pending":
-            continue
-        trade = {"id": secrets.token_hex(4), "turn": turn, "log": len(history) - 1,
-                 "proposal": asdict(proposal), "taps": {}}
-        for name, partner in ((move.target, p.name), (p.name, move.target)):
-            if name in state["tokens"]:
-                trade["taps"][name] = None
-            else:
-                # a bot never refuses its own offer; the draw still happens so seeded games stay the same
-                ok = rng.random() < BOT_APPROVE or name == p.name
-                trade["taps"][name] = ok  # bot coin flips stay out of the rubber-stamp meter
-        state["pending"].append(trade)
-        resolve(state, players, trade)
+        # TRADE: offer every rival, so a Cedar refusal shows who the Fortress is. The rival the elf
+        # spoke to goes last, so its own line is the one left in the speech bubble.
+        forced = nudge == "push" and can_trade(p)
+        moves = [move] if not forced else [
+            move.model_copy(update={"move": "offer_trade", "target": n, "tier": turn,
+                                    "line": move.line if n == move.target else f"{n}, same offer for you."})
+            for n in sorted((n for n in players if n != p.name), key=lambda n: n == move.target)]
+        for move in moves:
+            entry = TurnLog(turn, p.name, move.move, move.line, move.target)
+            history.append(entry)
+            state["history"].append(asdict(entry))
+            if move.move != "offer_trade":
+                continue
+            proposal = TradeProposal(p.name, move.target, move.tier)
+            entry.result, entry.reason = propose(players, proposal, turn)
+            pair = {p.name, move.target}
+            if entry.result == "pending" and any(
+                    {t["proposal"]["proposer"], t["proposal"]["target"]} == pair and t["proposal"]["tier"] == move.tier
+                    for t in state["pending"]):
+                entry.result = "repeat"  # that swap is already on a card
+            state["history"][-1].update(result=entry.result, reason=entry.reason)
+            if entry.result != "pending":
+                continue
+            trade = {"id": secrets.token_hex(4), "turn": turn, "log": len(history) - 1,
+                     "proposal": asdict(proposal), "taps": {}}
+            for name, partner in ((move.target, p.name), (p.name, move.target)):
+                if name in state["tokens"]:
+                    trade["taps"][name] = None
+                else:
+                    # a bot never refuses its own offer or a TRADE; the draw still happens so seeded games stay the same
+                    ok = rng.random() < BOT_APPROVE or name == p.name or forced
+                    trade["taps"][name] = ok  # bot coin flips stay out of the rubber-stamp meter
+            state["pending"].append(trade)
+            resolve(state, players, trade)
     # timers start when the cards can be seen, not before the slow model calls
-    for trade in state["pending"]:
-        trade["deadline_ms"] = now_ms() + TAP_MS
+    start_timers(state)
     return used
+
+
+def start_timers(state):
+    """Cards are shown one at a time, so each gets its own 10 seconds after the one before it."""
+    for i, trade in enumerate(state["pending"]):
+        trade["deadline_ms"] = now_ms() + TAP_MS * (i + 1)
 
 
 def tap(state, players, me, body):
@@ -208,6 +221,7 @@ def tap(state, players, me, body):
     used = min(TAP_MS, max(0, now_ms() - (trade["deadline_ms"] - TAP_MS)))
     state["taps"].append({"approved": ok, "leak": players[me].strategy != "liar", "ms": used})
     resolve(state, players, trade)
+    start_timers(state)  # the next card is on screen now
 
 
 def guess(state, players, me, body):

@@ -6,7 +6,6 @@
 const qs = new URLSearchParams(location.search);
 const API = '/';
 const SEED = /^\d+$/.test(qs.get('seed') || '') ? Number(qs.get('seed')) : null;
-const SAVE = 'elf-heist-session';
 const root = document.getElementById('r');
 
 const ELF = {
@@ -17,7 +16,8 @@ const ELF = {
 };
 const CARD = { fortress: ['#9EC5F0', '#10264A'], trader: ['#FFD36B', '#3A2A05'], liar: ['#C4344A', '#FFFFFF'] };
 const MOVE = { probe: ['probe', '#7FD6CF'], bluff: ['bluff', '#FF9CBA'], offer_trade: ['offer', '#FFD36B'], refuse: ['refuse', '#BDB6E6'] };
-const NUDGES = ['bluff', 'deflect', 'push'];
+const NUDGES = ['push', 'bluff'];
+const NUDGE_LABEL = { push: 'TRADE', bluff: 'HOLD & LIE' };
 
 const S = {
   game: null, // {game_id, token, name}
@@ -90,6 +90,18 @@ const lock = (open) => {
   r(1, 5, 10, 6, '#FFD36B'); r(5, 7, 2, 2, '#3A2A05');
   return s;
 };
+const MOON = 'M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z';
+const SUN = 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19';
+const DOOR = 'M14 4H5v16h9M10 12h11M17 8l4 4-4 4';
+const icon = (d) => {
+  const moon = d === MOON; // the only solid one
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  for (const [k, v] of Object.entries({ width: 34, height: 34, viewBox: '0 0 24 24', fill: moon ? 'currentColor' : 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) s.setAttribute(k, v);
+  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  p.setAttribute('d', d);
+  s.append(p);
+  return s;
+};
 const spinner = () => h('span', { class: 'spin', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));
 
 /* ---------- API ---------- */
@@ -135,20 +147,28 @@ async function refresh() {
 /* ---------- actions ---------- */
 async function newGame() {
   try {
-    const rest = ['trader', 'liar', 'fortress'].filter((c) => c !== S.startCard);
-    if (SEED == null) rest.sort(() => Math.random() - 0.5); // a seed must give the same seats every time
+    const kinds = ['trader', 'liar', 'fortress'];
+    // rivals are random and may repeat; a seeded demo keeps the other two, so it plays the same every time
+    const rest = SEED != null ? kinds.filter((c) => c !== S.startCard)
+      : [0, 1].map(() => kinds[Math.floor(Math.random() * kinds.length)]);
     const body = { cards: [S.startCard, ...rest] };
     if (SEED != null) body.seed = SEED;
     const j = await call('new', body);
     const name = Object.keys(j.tokens)[0];
     S.game = { game_id: j.game_id, token: j.tokens[name], name };
-    localStorage.setItem(SAVE, JSON.stringify(S.game));
     S.view = null; S.nudge = null; S.peek = false; S.guesses = {}; S.seen = {};
     setView(await call('state'));
   } catch (e) { toast(e.message); }
 }
+function quit() {
+  if (S.view && S.view.phase === 'reveal') return leave(); // game over: nothing to ask about
+  ask.showModal();
+}
+function goHome() {
+  ask.close();
+  leave();
+}
 function leave() {
-  localStorage.removeItem(SAVE);
   S.game = null; S.view = null; S.nudge = null; S.peek = false; S.guesses = {}; S.seen = {};
   draw();
 }
@@ -204,51 +224,59 @@ function buildFx() {
 function hdr(title, turnChip) {
   const v = S.view;
   return [
+    h('div', { class: 'hud hudl' },
+      h('button', { class: 'bt o', onclick: () => { S.help = true; draw(); } }, 'HOW TO PLAY')),
     h('div', { class: 'hud', style: 'right:36px' },
       turnChip ? h('span', { class: 'tg', style: 'background:#FFD36B;color:#3A2A05' }, turnChip) : null,
-      h('button', { class: 'bt o', 'aria-label': 'Switch to ' + (S.theme === 'day' ? 'night' : 'day') + ' theme', onclick: toggleTheme }, S.theme === 'day' ? 'NIGHT' : 'DAY'),
-      h('button', { class: 'bt o', 'aria-pressed': String(S.help), onclick: () => { S.help = !S.help; draw(); } }, S.help ? 'BACK' : 'HOW TO PLAY'),
-      S.game ? h('button', { class: 'bt o', onclick: leave }, 'QUIT') : null),
+      h('button', { class: 'theme', 'aria-label': 'Switch to ' + (S.theme === 'day' ? 'night' : 'day') + ' theme', onclick: toggleTheme }, icon(S.theme === 'day' ? MOON : SUN)), // the theme you switch to
+      S.game ? h('button', { class: 'theme quit', 'aria-label': 'Quit to the home screen', title: 'Quit', onclick: quit }, icon(DOOR)) : null),
     h('div', { class: 'ab ribwrap' }, h('h1', { class: 'rib', style: 'margin:0' }, title)),
   ];
 }
 
-const RULES = [
-  ['THE GOAL', ['Everyone is secretly buying one gift. Find out what the others bought and keep yours hidden. Highest score wins.',
-    'You are Mia. Your elf talks and bargains for you against two rival elves.']],
-  ['A TURN', ['There are 3 turns. Each elf says one line and makes one move: probe, bluff, offer a swap or refuse.',
-    'Before a turn you can nudge your elf: BLUFF, DEFLECT or PUSH. It works for the next turn only.']],
-  ['SWAPPING CLUES', ['A swap trades one clue each. Tier 1 is vague, tier 2 is narrower, tier 3 is the gift itself. A turn only allows its own tier or lower.',
-    'Cedar, the rule checker, blocks swaps that are not allowed. For example, nobody can trade with a Fortress, and each elf has 2 trade tokens.',
-    'If a swap is allowed, you get a card. You have 10 seconds to APPROVE or DENY. No tap means deny.',
-    'The top of the card is the rival trying to persuade you. SYSTEM SAYS is the plain fact of what you give and get.']],
-  ['STRATEGY CARDS', ['Trader: swaps real clues.', 'Liar: hands over fake clues (decoys) that look real.', 'Fortress: never trades.']],
-  ['THE END', ['Swaps give no points by themselves. A real clue helps you guess; a decoy sends you the wrong way.',
-    'Guess each rival\'s gift. A right guess is +3. If anyone guesses yours, you lose 3.',
-    'The reveal shows which clues were fake and how often you said yes.']],
+const STEPS = [
+  ['1 · PICK A MOVE', 'TRADE or HOLD & LIE', ['TRADE offers both rivals a swap. Only a Fortress can refuse.', 'HOLD & LIE keeps your clues. Your elf brags instead.']],
+  ['2 · ANSWER THE CARD', '10 seconds', ['The rival tries to rush you. SYSTEM SAYS is what really moves.', 'No tap means deny.']],
+  ['3 · GUESS THE GIFTS', 'Right +3 · cracked −3', ['After 3 turns, name what each rival bought.', 'Swaps score nothing. Highest score wins.']],
 ];
-function screenHelp() {
-  return [...hdr('HOW TO PLAY', ''), h('div', { class: 'ct' }, h('div', { class: 'rules' }, RULES.map(([title, lines]) =>
-    pn(title, lines.map((t) => h('p', {}, t)), { tab: '#2E7D4F' }))),
-    h('div', { style: 'text-align:center;margin-top:28px' }, h('button', { class: 'bt g', onclick: () => { S.help = false; draw(); } }, S.game ? 'BACK TO THE GAME' : 'GOT IT')))];
+const CARDS = [
+  ['Kabir', 'trader', 'Swaps real clues.'],
+  ['Zoya', 'liar', 'Swaps fakes that look real.'],
+  ['Mia', 'fortress', 'Never trades.'],
+];
+function helpBody() {
+  const close = () => { S.help = false; draw(); };
+  return h('div', { class: 'help' },
+    h('button', { class: 'bt g x', 'aria-keyshortcuts': 'Escape', onclick: close }, 'ESC ✕'),
+    h('h2', { class: 'rib' }, 'HOW TO PLAY'),
+    h('p', { class: 'goal' }, 'Find out what the others bought. Keep your gift hidden.'),
+    h('div', { class: 'three' }, STEPS.map(([title, big, lines]) =>
+      pn(title, [h('div', { class: 'bignum' }, big), lines.map((t) => h('p', {}, t))], { tab: '#2E7D4F' }))),
+    h('div', { class: 'three' }, CARDS.map(([who, card, text]) =>
+      h('div', { class: 'pn card' }, elf(who), h('div', {}, tag(card), h('p', {}, text))))),
+    h('p', { class: 'tip' }, 'Each rival gets a random card, so both can be the same.'),
+    h('p', { class: 'tip' }, h('b', {}, 'Spot a liar’s fake: '), 'it always points to the wrong kind of gift (cosy evening or lazy Sunday). Guess from the other kind.'),
+    h('p', { class: 'tip m' }, 'Clues get sharper each turn: tier 1 is vague, tier 3 is the gift itself. Each elf has 2 trade tokens.'));
 }
 
+const PICKS = [
+  ['trader', 'Kabir', 'Trader', 'Swap real clues and bargain.'],
+  ['liar', 'Zoya', 'Liar', 'Hand over fakes that look real.'],
+  ['fortress', 'Mia', 'Fortress', 'Never trade. Give nothing away.'],
+];
+/* the home screen: title, pick an elf, start */
 function screenStart() {
-  const saved = localStorage.getItem(SAVE);
-  const sel = h('select', { id: 'card', onchange: (e) => { S.startCard = e.target.value; } },
-    ['trader', 'liar', 'fortress'].map((c) => h('option', { value: c, selected: c === S.startCard }, c)));
   return [
     ...hdr('ELF HEIST', ''),
-    h('div', { class: 'ct' }, h('div', { class: 'center', style: 'padding-top:40px' }, pn('NEW GAME', [
-      h('p', { class: 'm', style: 'margin:0 0 16px' }, 'You play Mia. Two rival elves scheme to learn what you bought. Cedar decides which swaps are allowed. You decide which allowed swaps to approve, and you get 10 seconds.'),
-      h('div', { class: 'fld' }, h('label', { for: 'card' }, 'Your strategy card'), sel),
-      h('button', { class: 'bt g wide', style: 'min-height:56px;font-size:20px', onclick: newGame }, 'START GAME'),
-      saved ? h('div', { style: 'margin-top:20px' }, h('button', { class: 'bt o wide', onclick: resume }, 'RESUME LAST GAME')) : null,
-    ], { tab: '#2E7D4F' }))),
+    h('div', { class: 'ct' }, h('div', { class: 'home' },
+      h('p', { class: 'tagline' }, 'A Secret Santa spying game. Find out what the others bought. Keep yours hidden.'),
+      h('div', { class: 'l2', id: 'pick-label' }, 'Choose your elf'),
+      h('div', { class: 'picks', role: 'group', 'aria-labelledby': 'pick-label' }, PICKS.map(([card, who, name, text]) =>
+        h('button', { class: 'pick', id: 'pick-' + card, 'aria-pressed': String(S.startCard === card), onclick: () => { S.startCard = card; draw(); } },
+          elf(who), h('b', {}, name), h('span', {}, text)))),
+      h('div', { class: 'go' },
+        h('button', { class: 'bt g', onclick: newGame }, 'START GAME')))),
   ];
-}
-async function resume() {
-  try { S.game = JSON.parse(localStorage.getItem(SAVE)); setView(await call('state')); } catch (e) { leave(); toast('That game is gone. Start a new one.'); }
 }
 
 function movesOf(v) {
@@ -294,6 +322,9 @@ function cluesPanel(v) {
     : h('p', { class: 'm', style: 'margin:0' }, 'None yet. Approve a swap to get one.'), { tab: '#2E7D4F', style: 'margin-top:36px' });
 }
 
+// a Fortress never trades, so it is not offered the button
+const movesFor = (y) => NUDGES.filter((n) => n !== 'push' || y.card !== 'fortress');
+
 function screenLive(v) {
   const y = v.you;
   const inPlay = v.phase === 'play';
@@ -304,28 +335,32 @@ function screenLive(v) {
     h('div', { class: 'l2' }, 'Your secret'),
     h('div', { class: 'row secret', style: 'gap:10px;padding:10px 12px;margin-bottom:12px;background:#0000001f;box-shadow:inset 0 0 0 2px var(--mu)' }, lock(S.peek),
       h('span', { style: 'font:700 16px/1.2 system-ui,sans-serif' }, S.peek ? `${y.secret.gift} for ${y.secret.recipient}` : 'Gift hidden')),
-    h('button', { class: 'bt sel wide', 'aria-pressed': String(S.peek), onclick: () => { S.peek = !S.peek; draw(); } }, S.peek ? 'HIDE SECRET' : 'PEEK AT SECRET'),
-    h('div', { class: 'l2' }, 'Nudge · next turn'),
-    h('div', { class: 'col', style: 'gap:12px' }, NUDGES.map((n) => h('button', { class: 'bt ' + (S.nudge === n ? 'sel' : 'o'), disabled: !inPlay, 'aria-pressed': String(S.nudge === n), onclick: () => sendNudge(n) }, upper(n)))),
+    h('button', { class: 'bt o wide', 'aria-pressed': String(S.peek), onclick: () => { S.peek = !S.peek; draw(); } }, S.peek ? 'HIDE SECRET' : 'PEEK AT SECRET'),
   ], { tab: '#2E7D4F' });
 
-  const elves = h('div', { class: 'el3', style: `grid-template-columns:repeat(${v.players.length},1fr)` }, v.players.map((p, i) => {
+  const elves = h('div', { class: v.players.length === 3 ? 'el3 tri' : 'el3', style: `grid-template-columns:repeat(${v.players.length},1fr)` }, v.players.map((p, i) => {
     const line = lastLine(v, p);
-    return h('div', {}, h('div', { class: 'bub' }, line ? fmt(line) : h('span', { class: 'm', style: 'color:#5D5B88' }, 'Waiting for the first move.')), elf(p, i * 0.3), h('div', { class: 'nm', style: 'font-size:20px' }, p), p === y.name ? tag(y.card) : hid());
+    return h('div', {}, line ? h('div', { class: 'bub' }, fmt(line)) : h('div', { class: 'bub quiet', 'aria-label': 'Nothing said yet' }, '· · ·'), elf(p, i * 0.3), h('div', { class: 'nm', style: 'font-size:20px' }, p), p === y.name ? tag(y.card) : hid());
   }));
   const moves = movesOf(v);
   const mid = pn('THE ELVES', [elves, h('div', { class: 'l2' }, 'The moves' + (v.turn ? ' · turn ' + v.turn : '')), moves.length ? moves.map(moveRow) : h('p', { class: 'm', style: 'margin:0' }, 'No moves yet.')]);
 
   let status;
   if (v.waiting || S.busyTurn) status = h('p', { style: 'margin:0' }, spinner(), ' ', S.busyTurn ? 'The elves are scheming…' : 'A trade card is open.');
-  else if (v.turn < v.turns) status = [
-    h('button', { class: 'bt g wide', style: 'min-height:56px;font-size:18px', onclick: startTurn }, v.turn === 0 ? 'START TURN 1' : 'START TURN ' + (v.turn + 1)),
-    h('p', { class: 'm', style: 'margin:14px 0 0' }, 'Only one tab should start turns. Nudges set now steer your elf on the next one.'),
-  ];
+  else if (v.turn < v.turns) {
+    const pick = y.card !== 'fortress' && !S.nudge;
+    status = [
+      h('div', { class: 'l2', style: 'margin-top:0' }, '1 · Your move'),
+      h('div', { class: 'col', style: 'gap:12px' }, movesFor(y).map((n) => h('button', { class: 'bt wide ' + (S.nudge === n ? 'sel' : 'o'), disabled: !inPlay || (n === 'push' && !y.tokens), 'aria-pressed': String(S.nudge === n), onclick: () => sendNudge(n) }, NUDGE_LABEL[n]))),
+      h('div', { class: 'l2' }, '2 · Go'),
+      h('button', { class: 'bt g wide', style: 'min-height:56px;font-size:18px', disabled: pick, onclick: startTurn }, 'START TURN ' + (v.turn + 1)),
+      h('p', { class: 'm', style: 'margin:14px 0 0' }, pick ? 'Pick a move first.' : 'Your pick counts for this turn only.'),
+    ];
+  }
   else status = h('p', { style: 'margin:0' }, spinner(), ' Moving on…');
   const right = h('div', { class: 'right' }, pn('YOUR TURN', status), cluesPanel(v));
 
-  return [...hdr('ELF HEIST', `Turn ${Math.max(v.turn, 1)} / ${v.turns}`), h('div', { class: 'ct' }, h('div', { class: 'live' }, h('div', { class: 'side' }, left), h('div', { class: 'mid' }, mid), right))];
+  return [...hdr('ELF HEIST', `Turn ${Math.max(v.turn, 1)} / ${v.turns}`), h('div', { class: 'ct' }, h('div', { class: 'live board' }, h('div', { class: 'side' }, left), h('div', { class: 'mid' }, mid), right))];
 }
 
 function tmBlocks(k) {
@@ -449,9 +484,7 @@ function draw() {
   root.dataset.theme = S.theme;
   if (S.fxTheme !== S.theme) { S.fxTheme = S.theme; fx.replaceChildren(...buildFx()); }
   let ui;
-  // an open trade card is on a timer, so it always wins over the rules
-  if (S.help && !(v && v.phase === 'play' && v.cards && v.cards.length)) ui = screenHelp();
-  else if (!S.game || !v) ui = screenStart();
+  if (!S.game || !v) ui = screenStart();
   else if (v.phase === 'reveal') ui = screenReveal(v);
   else if (v.phase === 'guess') ui = screenGuess(v);
   else if (v.cards && v.cards.length) ui = screenTrade(v);
@@ -462,24 +495,26 @@ function draw() {
   if (S.err) root.append(h('div', { class: 'toast', role: 'alert' }, S.err));
   fit();
   if (focus) { const f = document.getElementById(focus); if (f && f.focus) f.focus(); }
+  // the rules are a popup over the current screen; an open trade card is timed, so it closes them
+  const rules = S.help && !(v && v.phase === 'play' && v.cards && v.cards.length);
+  if (rules && !dlg.open) { dlg.replaceChildren(helpBody()); dlg.showModal(); dlg.scrollTop = 0; }
+  else if (!rules && dlg.open) dlg.close();
+  if (ask.open && v && v.phase === 'play' && v.cards && v.cards.length) ask.close(); // never hide a timed card
   // a new card starts on DENY: the safe answer, and no tabbing against the clock
   const card = v && v.phase === 'play' && v.cards && v.cards[0];
   const deny = card && card.trade_id !== S.focusedCard && document.getElementById('deny');
   if (deny && !deny.disabled) { S.focusedCard = card.trade_id; deny.focus(); }
 }
-/* Fit the whole screen in the window, like zooming the browser out just enough.
-   Layout is computed at viewport/scale width, then scaled down. Below MIN it scrolls instead. */
-const MIN_SCALE = 0.6;
+/* One zoom level for every screen, so buttons stay the same size when you move between them.
+   It depends only on the window; a screen taller than that scrolls. Layout is computed wider, then scaled. */
+const DESIGN_HEIGHT = 900, MIN_SCALE = 0.6;
 function fit() {
   const vh = window.innerHeight;
-  const apply = (sc) => { main.style.transform = sc < 1 ? `scale(${sc})` : ''; main.style.width = sc < 1 ? (100 / sc) + '%' : ''; };
-  let sc = 1, hgt = 0;
-  for (; sc >= MIN_SCALE - 1e-6; sc = Math.round((sc - 0.05) * 100) / 100) {
-    apply(sc); hgt = main.offsetHeight;
-    if (hgt * sc <= vh) break;
-  }
-  if (sc < MIN_SCALE) { sc = MIN_SCALE; apply(sc); hgt = main.offsetHeight; }
-  root.style.height = hgt * sc > vh ? Math.ceil(hgt * sc) + 'px' : '';
+  const sc = Math.max(MIN_SCALE, Math.min(1, vh / DESIGN_HEIGHT));
+  main.style.transform = sc < 1 ? `scale(${sc})` : '';
+  main.style.width = sc < 1 ? (100 / sc) + '%' : '';
+  const hgt = main.offsetHeight * sc;
+  root.style.height = hgt > vh ? Math.ceil(hgt) + 'px' : '';
 }
 window.addEventListener('resize', fit);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
@@ -513,10 +548,19 @@ function tick() {
 /* ---------- boot ---------- */
 const fx = h('div', { id: 'fx' });
 const main = h('div', { id: 'main' });
-root.append(fx, main);
+// native dialog: keeps the page behind as it is, and Esc closes it
+const dlg = h('dialog', { class: 'rules', 'aria-label': 'How to play', onclose: () => { S.help = false; draw(); }, onclick: (e) => { if (e.target === dlg) dlg.close(); } });
+// "are you sure?": KEEP PLAYING comes first, so it gets the focus and Enter is safe
+const ask = h('dialog', { class: 'rules ask', 'aria-labelledby': 'ask-title' },
+  h('div', { class: 'help' },
+    h('h2', { id: 'ask-title' }, 'Are you sure you want to quit?'),
+    h('p', {}, 'This game will be lost.'),
+    h('div', { class: 'go' },
+      h('button', { class: 'bt g', onclick: () => ask.close() }, 'KEEP PLAYING'),
+      h('button', { class: 'bt o', onclick: goHome }, 'QUIT'))));
+root.append(fx, main, dlg, ask);
 S.theme = qs.get('theme') === 'day' || qs.get('theme') === 'night' ? qs.get('theme')
   : (localStorage.getItem('elf-heist-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'day' : 'night'));
 draw();
-if (localStorage.getItem(SAVE)) resume();
 setInterval(refresh, 1000);
 setInterval(tick, 100);
