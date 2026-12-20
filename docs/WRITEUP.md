@@ -23,4 +23,4 @@ Mantle endpoint worked.
 
 **Repository:** https://github.com/xdkof/elf-heist
 
-**Video:** https://youtu.be/Qh_ob4AFHNw
+**Video:** https://youtu.be/84cYrZY21-Q
