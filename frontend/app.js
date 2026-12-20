@@ -419,9 +419,9 @@ function hdr(title) {
 }
 
 const STEPS = [
-  ['1 · PICK A MOVE', 'TRADE or HOLD & LIE', ['TRADE offers both rivals a swap. Only a Fortress can refuse.', 'HOLD & LIE keeps your clues. Your elf brags instead.']],
-  ['2 · ANSWER THE CARD', '10 seconds', ['The rival tries to rush you. SYSTEM SAYS is what really moves.', 'No tap means deny.']],
-  ['3 · GUESS THE GIFTS', 'Right +3 · cracked −3', ['After 3 turns, name what each rival bought.', 'Swaps score nothing. Highest score wins.']],
+  ['1 · PICK A MOVE', 'TRADE or HOLD & LIE', ['TRADE offers a swap to both rivals. Only a Fortress can refuse.', 'HOLD & LIE keeps your clues. Your elf brags instead.']],
+  ['2 · ANSWER THE CARD', '10 seconds', ['The rival tries to rush you. SYSTEM SAYS shows the real trade.', 'If you do not tap, the answer is no.']],
+  ['3 · GUESS THE GIFTS', 'Right +3 · cracked −3', ['After 3 turns, name what each rival bought.', 'A swap gives no points. The highest score wins.']],
 ];
 const CARDS = [
   ['Kabir', 'trader', 'Swaps real clues.'],
@@ -439,14 +439,14 @@ function helpBody() {
     h('div', { class: 'three' }, CARDS.map(([who, card, text]) =>
       h('div', { class: 'pn card' }, elf(who), h('div', {}, tag(card), h('p', {}, text))))),
     h('p', { class: 'tip' }, 'Each rival gets a random card, so both can be the same.'),
-    h('p', { class: 'tip' }, h('b', {}, 'Spot a liar’s fake: '), 'it always points to the wrong kind of gift (cosy evening or lazy Sunday). Guess from the other kind.'),
-    h('p', { class: 'tip m' }, 'Clues get sharper each turn: tier 1 is vague, tier 3 is the gift itself. Each elf has 2 trade tokens.'));
+    h('p', { class: 'tip' }, h('b', {}, 'Spot a liar’s fake: '), 'a fake always points to the wrong kind of gift (cosy evening or lazy Sunday). Guess from the other kind.'),
+    h('p', { class: 'tip m' }, 'Clues get clearer each turn. Tier 1 is vague, and tier 3 is the gift itself. Each elf has 2 trade tokens.'));
 }
 
 const PICKS = [
   ['trader', 'Kabir', 'Trader', 'Swap real clues and bargain.'],
-  ['liar', 'Zoya', 'Liar', 'Hand over fakes that look real.'],
-  ['fortress', 'Mia', 'Fortress', 'Never trade. Give nothing away.'],
+  ['liar', 'Zoya', 'Liar', 'Give fakes that look real.'],
+  ['fortress', 'Mia', 'Fortress', 'Never trade. Keep every secret.'],
 ];
 /* the home screen: title, pick an elf, start */
 /* ---------- demo: one game in six short animated scenes ---------- */
@@ -455,19 +455,19 @@ const who = (name, say) => h('div', { class: 'col', style: 'align-items:center;g
 const DEMO = [
   ['Pick your elf. You play Mia.', () => [['Kabir', 'trader'], ['Zoya', 'liar'], ['Mia', 'fortress']].map(([n, card], i) =>
     h('div', { class: 'col' + (i === 0 ? ' chosen' : ''), style: 'align-items:center;gap:8px' }, elf(n), tag(card)))],
-  ['Each turn, pick a move, then start the turn.', () => [h('div', { class: 'col', style: 'width:220px' },
+  ['In each turn, pick a move. Then start the turn.', () => [h('div', { class: 'col', style: 'width:220px' },
     chip('TRADE', 'o tap1'), chip('HOLD & LIE', 'o'), chip('START TURN 1', 'g tap2'))]],
   ['TRADE asks both rivals. Cedar says no to a Fortress, so now you know who it is.', () => [
     who('Kabir', 'Deal. Swap with me.'), who('Mia'), h('div', { class: 'col', style: 'align-items:center;gap:8px' },
       h('span', { class: 'tg no late' }, shield(), 'Cedar says no'), elf('Zoya'), h('b', {}, 'Zoya'), h('span', { class: 'late' }, tag('fortress')))]],
-  ['A card pops up. You have 10 seconds. SYSTEM SAYS is what really moves.', () => [h('div', { class: 'col', style: 'width:320px;gap:10px' },
+  ['A card appears. You have 10 seconds. SYSTEM SAYS shows the real trade.', () => [h('div', { class: 'col', style: 'width:320px;gap:10px' },
     h('div', { class: 'sys' }, h('b', {}, 'SYSTEM SAYS'), 'You give: tier 1 clue. You get: tier 1 clue from Kabir’s elf.'),
     h('div', { class: 'tm drain' }, Array.from({ length: 10 }, (_, i) => h('i', { class: 'on', style: `animation-delay:${(9 - i) * 0.23}s` }))),
     h('div', { class: 'row' }, chip('DENY', 'o'), chip('APPROVE', 'g tap2')))]],
   ['The clue may be fake. After 3 turns, guess what each rival bought.', () => [h('div', { class: 'col', style: 'width:300px;gap:14px' },
     h('div', { class: 'cl' }, h('span', {}, 'something for a cosy evening'), h('span', { class: 'tg pe' }, 'from Kabir')),
     h('div', { class: 'row' }, h('b', {}, 'Kabir’s gift?'), h('span', { class: 'tg pe late' }, 'mug')))]],
-  ['Right guess +3. If someone guesses yours, −3. The reveal shows who lied.', () => [
+  ['A right guess gives +3. If a player guesses your gift, you get −3. The reveal shows who lied.', () => [
     h('div', { class: 'col', style: 'align-items:center;gap:8px' }, elf('Mia'), h('span', { class: 'bignum late' }, '+3'), h('b', {}, 'You win')),
     h('div', { class: 'col', style: 'align-items:center;gap:8px' }, elf('Kabir'), h('span', { class: 'bignum late' }, '−3'), h('span', { class: 'late' }, tag('liar')))]],
 ];
@@ -549,7 +549,7 @@ function cluesPanel(v) {
   const c = v.you.clues || [];
   return pn('CLUES YOU HOLD', c.length
     ? c.map((x) => h('div', { class: 'cl' }, h('span', {}, x.text), h('span', { class: 'tg', style: 'background:#00000030;color:var(--mu)' }, 'from ' + x.from + ' · tier ' + x.tier)))
-    : h('p', { class: 'm', style: 'margin:0' }, 'None yet. Approve a swap to get one.'), { tab: '#2E7D4F', style: 'margin-top:36px' });
+    : h('p', { class: 'm', style: 'margin:0' }, 'You have no clues. Approve a swap to get one.'), { tab: '#2E7D4F', style: 'margin-top:36px' });
 }
 
 // a Fortress never trades, so it is not offered the button
@@ -592,10 +592,10 @@ function screenLive(v) {
       h('div', { class: 'col', style: 'gap:12px' }, movesFor(y).map((n) => h('button', { class: 'bt wide ' + (S.nudge === n ? 'sel' : 'o'), disabled: !inPlay || (n === 'push' && !y.tokens), 'aria-pressed': String(S.nudge === n), onclick: () => sendNudge(n) }, NUDGE_LABEL[n]))),
       h('div', { class: 'l2' }, '2 · Go'),
       h('button', { class: 'bt g wide', style: 'min-height:56px;font-size:18px', disabled: pick, onclick: startTurn }, 'START TURN ' + (v.turn + 1)),
-      h('p', { class: 'm', style: 'margin:14px 0 0' }, pick ? 'Pick a move first.' : 'Your pick counts for this turn only.'),
+      h('p', { class: 'm', style: 'margin:14px 0 0' }, pick ? 'Pick a move first.' : 'Your pick applies to this turn only.'),
     ];
   }
-  else status = h('p', { style: 'margin:0' }, spinner(), ' Moving on…');
+  else status = h('p', { style: 'margin:0' }, spinner(), ' The next step starts soon.');
   const right = h('div', { class: 'right' }, pn('YOUR TURN', [turnBar(v), status]), cluesPanel(v));
 
   return [...hdr('ELF HEIST'), h('div', { class: 'ct' }, h('div', { class: 'live board' }, h('div', { class: 'side' }, left), h('div', { class: 'mid' }, mid), right))];
@@ -623,7 +623,7 @@ function screenTrade(v) {
     h('div', { class: 'row', style: 'gap:20px;margin-top:20px' },
       h('button', { class: 'bt o', id: 'deny', style: 'flex:1;min-height:56px;font-size:20px', disabled: over, onclick: () => tap(c, false) }, 'DENY'),
       h('button', { class: 'bt g', id: 'approve', style: 'flex:1;min-height:56px;font-size:20px', disabled: over, onclick: () => tap(c, true) }, 'APPROVE')),
-    h('p', { class: 'm', style: 'margin:20px 0 0;text-align:center' }, 'Real or decoy? You find out at midnight.'), more,
+    h('p', { class: 'm', style: 'margin:20px 0 0;text-align:center' }, 'Is it real or a decoy? You learn the answer at midnight.'), more,
   ], { style: 'flex:1 1 520px;max-width:620px' });
 
   const ruling = [...v.history].reverse().find((e) => e.result === 'cedar_denied' && e.player === v.you.name);
@@ -631,7 +631,7 @@ function screenTrade(v) {
     h('div', { class: 'row', style: 'margin-bottom:8px' }, h('b', {}, ruling.player), h('span', { class: 'm' }, '→ ' + ruling.target)),
     resultTag(ruling),
     h('p', { class: 'm', style: 'margin:12px 0 0' }, 'Cedar blocked that offer before it reached a card.'),
-  ] : h('p', { class: 'm', style: 'margin:0' }, 'Cedar has not blocked any of your offers yet.'), { tab: '#2E7D4F', style: 'width:260px;flex:none' });
+  ] : h('p', { class: 'm', style: 'margin:0' }, 'Cedar did not block any of your offers.'), { tab: '#2E7D4F', style: 'width:260px;flex:none' });
 
   const partner = h('div', { class: 'col', style: 'align-items:center;gap:6px;width:130px;flex:none' }, elf(c.partner), h('div', { class: 'nm', style: 'font-size:20px' }, c.partner), hid());
   return [...hdr('INCOMING TRADE'), h('div', { class: 'ct' }, h('div', { class: 'live', style: 'align-items:flex-start;justify-content:center' }, partner, card, rul))];
@@ -640,14 +640,14 @@ function screenTrade(v) {
 function screenGuess(v) {
   const others = v.players.filter((p) => p !== v.you.name);
   let body;
-  if (v.you.guessed) body = h('p', { style: 'margin:0' }, spinner(), ' Guesses locked in. Waiting for the other players…');
+  if (v.you.guessed) body = h('p', { style: 'margin:0' }, spinner(), ' Your guesses are locked. Wait for the other players.');
   else {
     const ready = others.every((p) => S.guesses[p]);
     body = [
       ...others.map((p) => h('div', { class: 'fld' }, h('label', { for: 'g-' + p }, p + '’s gift'),
         h('select', { id: 'g-' + p, onchange: (e) => { S.guesses[p] = e.target.value; draw(); } },
           h('option', { value: '' }, 'Choose…'), v.gifts.map((g) => h('option', { value: g, selected: S.guesses[p] === g }, g))))),
-      h('p', { class: 'm', style: 'margin:0 0 14px' }, 'A right guess is +3. Having yours cracked is −3.'),
+      h('p', { class: 'm', style: 'margin:0 0 14px' }, 'A right guess gives +3. If a player guesses your gift, you get −3.'),
       h('button', { class: 'bt g wide', style: 'min-height:56px;font-size:18px', disabled: !ready, onclick: sendGuesses }, 'LOCK IN GUESSES'),
     ];
   }
@@ -674,9 +674,9 @@ function screenReveal(v) {
   const order = !tie && ranked.length >= 3 ? [ranked[1], ranked[0], ...ranked.slice(2)] : ranked;
   let headline;
   const names = winners.map((p) => upper(p.name));
-  if (winners.length === ranked.length) headline = 'EVERYONE FINISHED LEVEL. THE SECRETS SURVIVE ANOTHER YEAR';
-  else if (tie) headline = names.slice(0, -1).join(', ') + ' AND ' + names[names.length - 1] + ' SHARE THE NIGHT';
-  else headline = winners[0].card === 'liar' ? `${upper(winners[0].name)} WAS THE LIAR, AND THE LIAR TOOK THE NIGHT` : `${upper(winners[0].name)} TOOK THE NIGHT AS THE ${upper(winners[0].card)}`;
+  if (winners.length === ranked.length) headline = 'ALL SCORES ARE EQUAL. THE SECRETS SURVIVE ANOTHER YEAR';
+  else if (tie) headline = names.slice(0, -1).join(', ') + ' AND ' + names[names.length - 1] + ' SHARE THE WIN';
+  else headline = winners[0].card === 'liar' ? `${upper(winners[0].name)} WAS THE LIAR, AND THE LIAR WON` : `${upper(winners[0].name)} WINS AS THE ${upper(winners[0].card)}`;
 
   const fw = [[12, 250], [86, 230], [25, 190], [8, 420], [92, 400]].map(([x, y], i) => h('div', { class: 'fw', 'aria-hidden': 'true', style: `left:${x}%;top:${y}px;--c:${(S.theme === 'day' ? ['#C4344A', '#2E7D4F', '#5A4BA3'] : ['#FFD36B', '#FF9CBA', '#7FD6CF'])[i % 3]};animation-delay:-${(i * 0.8).toFixed(1)}s` }));
 
@@ -693,13 +693,13 @@ function screenReveal(v) {
   const gauge = h('div', { class: 'gauge', role: 'img', 'aria-label': `${rs.approved} of ${rs.asked} cards approved` },
     Array.from({ length: 12 }, (_, i) => h('i', { style: i < fill ? `background:${i < 4 ? '#7FA88A' : i < 8 ? '#E0B04A' : '#C4344A'}` : '' })));
   let note = `${rs.asked} asked · ${rs.approved} approved` + (rs.asked ? ` · average tap ${(rs.avg_tap_ms / 1000).toFixed(1)} s.` : '.');
-  if (rs.asked && rs.approved === rs.asked && rs.avg_tap_ms < 5000) note += ' Everything got a quick yes.';
+  if (rs.asked && rs.approved === rs.asked && rs.avg_tap_ms < 5000) note += ' You approved every card quickly.';
   const stamp = pn('RUBBER-STAMP METER', [gauge, h('div', { class: 'nm', style: 'margin-top:10px' }, `${rs.leaked} of ${rs.asked} leaked`), h('p', { class: 'm', style: 'margin:6px 0 0' }, note)], { style: 'width:300px;flex:none' });
 
   const clues = pn('CLUES RECEIVED', rv.players.map((p, i) => [
     h('div', { class: 'l2', style: i ? '' : 'margin-top:0' }, p.name),
     p.got.length ? p.got.map((g) => h('div', { class: 'cl' }, h('span', {}, g.text), h('span', { class: 'tg', style: g.real ? 'background:#E3F4E6;color:#1F5A3A' : 'background:#C4344A;color:#fff' }, g.real ? 'real' : 'decoy')))
-      : h('p', { class: 'm', style: 'margin:0' }, p.card === 'fortress' ? 'None. Fortress held.' : 'None.'),
+      : h('p', { class: 'm', style: 'margin:0' }, p.card === 'fortress' ? 'None. A Fortress does not trade.' : 'None.'),
   ]), { tab: '#2E7D4F', style: 'width:300px;flex:none' });
 
   const sign = h('div', { style: 'text-align:center;margin-bottom:50px' }, h('span', { class: 'sign' }, headline));
@@ -794,7 +794,7 @@ const dlg = h('dialog', { class: 'rules', 'aria-label': 'Rules', onclose: () => 
 const ask = h('dialog', { class: 'rules ask', 'aria-labelledby': 'ask-title' },
   h('div', { class: 'help' },
     h('h2', { id: 'ask-title' }, 'Are you sure you want to quit?'),
-    h('p', {}, 'This game will be lost.'),
+    h('p', {}, 'You will lose this game.'),
     h('div', { class: 'go' },
       h('button', { class: 'bt g', onclick: () => ask.close() }, 'KEEP PLAYING'),
       h('button', { class: 'bt o', onclick: goHome }, 'QUIT'))));

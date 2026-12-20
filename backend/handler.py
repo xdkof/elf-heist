@@ -138,7 +138,7 @@ def nudge_key(game_id, name):
 def set_nudge(game_id, state, me, body):
     pick = body.get("nudge")
     if state["phase"] != "play":
-        raise BadRequest("not time to nudge")
+        raise BadRequest("you cannot nudge now")
     if pick is None:
         pick = ""  # null clears the nudge: the next turn runs with none
     elif pick not in list(NUDGES):
@@ -151,7 +151,7 @@ def set_nudge(game_id, state, me, body):
 def take_turn(game_id, state, players):
     """Returns the nudges it used, to be cleared once the turn is saved."""
     if state["phase"] != "play" or state["pending"]:
-        raise BadRequest("not time for a turn")
+        raise BadRequest("you cannot start a turn now")
     state["turn"] += 1
     turn = state["turn"]
     history = [TurnLog(**t) for t in state["history"]]
@@ -228,7 +228,7 @@ def guess(state, players, me, body):
     picks = body.get("guesses")
     others = [n for n in players if n != me]
     if state["phase"] != "guess" or me in state["guesses"]:
-        raise BadRequest("not time to guess")
+        raise BadRequest("you cannot guess now")
     if not isinstance(picks, dict) or sorted(picks) != sorted(others) or any(g not in list(GIFTS) for g in picks.values()):
         raise BadRequest(f"guesses: one gift for each of {others}")
     state["guesses"][me] = picks
