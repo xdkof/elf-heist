@@ -1,7 +1,5 @@
 # Submission text
 
-Draft. Fill the TODOs, and cut anything the final build does not do.
-
 **Name:** Elf Heist
 
 **One line:** A Secret Santa spying game that shows how easily people approve what their AI agent asks for.
@@ -21,7 +19,7 @@ CloudFormation and a $10 budget alert.
 grows as approvals go up, largely because real clues win the guessing round and decoys spoil it. Bedrock's runtime API refused every model we tried from our account in Mumbai; the
 Mantle endpoint worked.
 
-**AI coding tools used:** Claude Code. TODO: confirm others with Kartik, Gaurish and Tanvisha.
+**AI coding tools used:** Claude Code. ElevenLabs for the demo video's music.
 
 **Repository:** https://github.com/xdkof/elf-heist
 

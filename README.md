@@ -77,4 +77,4 @@ API: [docs/API.md](docs/API.md). Deploying: [infra/README.md](infra/README.md).
 | Tanvisha (tnvgg) | Web screen |
 
 ## AI coding tools used
-Claude Code. TODO: confirm others with Kartik, Gaurish and Tanvisha.
+Claude Code. ElevenLabs for the demo video's music.
