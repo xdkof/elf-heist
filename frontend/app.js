@@ -27,6 +27,8 @@ const S = {
   nudgeTurn: null,
   peek: false,
   help: false,
+  muted: localStorage.getItem('elf-heist-muted') === '1', // music
+  quiet: localStorage.getItem('elf-heist-quiet') === '1', // button clicks, snowball fight, Santa
   startCard: 'trader',
   guesses: {},
   busyTurn: false,
@@ -145,7 +147,180 @@ async function refresh() {
 }
 
 /* ---------- actions ---------- */
+/* ---------- music: Jingle Bells (1857, public domain), played by the browser as 8-bit beeps ---------- */
+const NOTE = { G3: 55, C4: 60, D4: 62, E4: 64, F4: 65, G4: 67, C3: 48, F3: 53, G2: 43 };
+// "note:beats" for the tune, and one bass note for every bar of four beats
+const TUNE = ('E4:1 E4:1 E4:2 E4:1 E4:1 E4:2 E4:1 G4:1 C4:1.5 D4:.5 E4:4 F4:1 F4:1 F4:1.5 F4:.5 F4:1 E4:1 E4:1 E4:.5 E4:.5 E4:1 D4:1 D4:1 E4:1 D4:2 G4:2 ' +
+  'E4:1 E4:1 E4:2 E4:1 E4:1 E4:2 E4:1 G4:1 C4:1.5 D4:.5 E4:4 F4:1 F4:1 F4:1.5 F4:.5 F4:1 E4:1 E4:1 E4:.5 E4:.5 G4:1 G4:1 F4:1 D4:1 C4:4')
+  .split(' ').map((n) => n.split(':'));
+const BASS = 'C3 C3 C3 C3 F3 C3 G2 G3 C3 C3 C3 C3 F3 C3 G2 C3'.split(' ');
+const BEAT = 0.22; // seconds per beat
+let audio, tunes, effects; // two volumes, so each button silences only its own
+function beep(note, at, len, type, level) {
+  const osc = audio.createOscillator(), env = audio.createGain();
+  osc.type = type;
+  osc.frequency.value = 440 * 2 ** ((NOTE[note] - 69) / 12) * (type === 'square' ? 2 : 1);
+  env.gain.setValueAtTime(level, at);
+  env.gain.exponentialRampToValueAtTime(0.001, at + len * 0.95);
+  osc.connect(env).connect(tunes);
+  osc.start(at); osc.stop(at + len);
+}
+function playLoop(start) {
+  let at = start;
+  for (const [note, beats] of TUNE) { beep(note, at, beats * BEAT, 'square', 0.05); at += beats * BEAT; }
+  BASS.forEach((note, bar) => [0, 2].forEach((b) => beep(note, start + (bar * 4 + b) * BEAT, 2 * BEAT, 'triangle', 0.12)));
+  return at;
+}
+// Tried on load; browsers that block it start the sound on the first click or key press instead
+function startMusic() {
+  if (S.muted && S.quiet) return;
+  if (audio) { if (audio.state === 'suspended') audio.resume(); return; }
+  audio = new AudioContext();
+  [tunes, effects] = [S.muted, S.quiet].map((off) => {
+    const g = audio.createGain();
+    g.gain.value = off ? 0 : 1;
+    g.connect(audio.destination);
+    return g;
+  });
+  let next = playLoop(audio.currentTime + 0.1);
+  setInterval(() => { if (next - audio.currentTime < 2) next = playLoop(Math.max(next, audio.currentTime)); }, 500);
+}
+function toggleSound(key, store) {
+  S[key] = !S[key];
+  try { localStorage.setItem(store, S[key] ? '1' : '0'); } catch (e) { /* private mode */ }
+  if (audio) { tunes.gain.value = S.muted ? 0 : 1; effects.gain.value = S.quiet ? 0 : 1; }
+  startMusic();
+  if (S.quiet && window.speechSynthesis) speechSynthesis.cancel();
+  draw();
+}
+/* snowball fight noises: a squeaky voice sliding between two pitches, or a soft thud */
+function voice(from, to, len, delay = 0, level = 0.09) {
+  const at = audio.currentTime + delay, osc = audio.createOscillator(), mouth = audio.createBiquadFilter(), env = audio.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(from, at);
+  osc.frequency.exponentialRampToValueAtTime(to, at + len);
+  mouth.type = 'bandpass'; mouth.frequency.value = 950; mouth.Q.value = 1.4;
+  env.gain.setValueAtTime(0.001, at);
+  env.gain.exponentialRampToValueAtTime(level * 3, at + 0.02);
+  env.gain.exponentialRampToValueAtTime(0.001, at + len);
+  osc.connect(mouth).connect(env).connect(effects);
+  osc.start(at); osc.stop(at + len);
+}
+function thud() {
+  const noise = audio.createBufferSource(), soft = audio.createBiquadFilter(), env = audio.createGain();
+  const buf = audio.createBuffer(1, audio.sampleRate * 0.14, audio.sampleRate), data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+  noise.buffer = buf; soft.type = 'lowpass'; soft.frequency.value = 700; env.gain.value = 0.25;
+  noise.connect(soft).connect(env).connect(effects);
+  noise.start();
+}
+const hup = () => voice(330, 520, 0.14);
+const oof = () => voice(420, 200, 0.28);
+const giggle = () => [0, 1, 2, 3].forEach((i) => voice(620 + i * 60, 780 + i * 60, 0.09, i * 0.11));
+const hoho = () => [0, 1].forEach((i) => voice(300, 230, 0.22, i * 0.26, 0.11));
+// frontend/santa.mp3 if someone has added a recording, else a deep speaking voice, else beeps
+function santa() {
+  if (!audio || S.quiet) return;
+  new Audio('santa.mp3').play().catch(santaVoice);
+}
+function santaVoice() {
+  const beeps = () => [0, 1, 2].forEach((i) => voice(190 - i * 12, 120 - i * 8, 0.34, i * 0.42, 0.22));
+  if (!window.speechSynthesis) return beeps();
+  const laugh = new SpeechSynthesisUtterance('Ho! Ho! Ho!');
+  const voices = speechSynthesis.getVoices();
+  const man = ['Daniel', 'Google UK English Male', 'Alex', 'Aaron', 'Fred'].map((n) => voices.find((x) => x.name.startsWith(n))).find(Boolean);
+  if (man) laugh.voice = man;
+  laugh.lang = man ? man.lang : 'en-GB';
+  laugh.pitch = 0.3; laugh.rate = 0.75; laugh.volume = 1;
+  speechSynthesis.cancel();
+  const silent = setTimeout(beeps, 700); // some browsers list voices but never speak
+  laugh.onstart = () => clearTimeout(silent);
+  speechSynthesis.speak(laugh);
+}
+// only on the home screen, so nothing talks over a game
+function fightNoise(e) {
+  if (e.animationName !== 'throw' || S.game || !audio || audio.state !== 'running' || S.quiet || document.hidden) return;
+  if (Math.random() < 0.5) hup();
+  setTimeout(() => { // the ball lands 60% of the way through its 3.6 s cycle
+    if (S.game || S.quiet) return;
+    thud();
+    const r = Math.random();
+    if (r < 0.45) oof(); else if (r < 0.7) giggle(); else if (r < 0.8) hoho();
+  }, 2160);
+}
+// every button answers with a short blip
+function blip(e) {
+  if (audio && !S.quiet && e.target.closest('button')) voice(700, 1100, 0.08, 0, 0.12);
+}
+const SOUND = 'M11 5L6 9H3v6h3l5 4zM15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12';
+const QUIET = 'M11 5L6 9H3v6h3l5 4zM16 9l5 6M21 9l-5 6';
+const TUNE_ON = 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z';
+const TUNE_OFF = TUNE_ON + 'M3 3l18 18';
+
+/* ---------- sleigh transition: home to game ---------- */
+/* Santa, sleigh and reindeer as colour blocks: "colour: x,y,width,height ..." */
+const DEER = [
+  // far legs, body, neck, head, antlers, collar
+  '#8A5A24: 66,31,3,5 63,35,3,4 60,38,3,3 80,31,3,5 83,35,3,5 85,39,3,2',
+  '#C98A3A: 62,24,22,8 60,23,4,5 78,18,8,8 80,14,7,6 82,11,10,7 91,13,3,4',
+  '#C98A3A: 63,31,4,4 60,34,4,5 57,38,4,3 78,31,4,4 81,34,4,6 79,39,4,3',
+  '#F2D3A0: 62,30,18,2 59,21,3,4 66,26,2,2 72,25,2,2 76,28,2,2 70,28,2,2',
+  '#3A2412: 57,41,4,2 60,40,4,2 78,42,5,2 85,41,4,2 86,13,2,2 80,9,3,3',
+  '#5A3A1A: 82,4,2,8 80,2,2,3 78,5,4,2 77,2,2,4 84,6,3,2 86,3,2,4 90,5,2,7 92,3,2,3 88,7,2,2 93,8,4,2 96,6,2,3',
+  '#FF3B47: 93,13,4,4',
+  '#C4344A: 78,23,9,2 66,23,2,9',
+];
+const ART = [
+  // Santa: coat, arm, mitten
+  '#C4344A: 15,18,15,10 13,21,4,7 29,20,7,4',
+  '#8E2234: 15,26,15,2 29,23,7,1',
+  '#FFFDF6: 34,19,3,6 20,24,3,4',
+  '#2E7D4F: 36,20,3,4',
+  // face, beard, hat
+  '#F1C7A0: 21,10,9,7 30,12,2,3',
+  '#2B1B14: 26,11,2,2',
+  '#E8EAF2: 19,14,4,9 22,16,9,7 24,23,5,2 27,14,5,2 18,11,3,6',
+  '#FFFDF6: 23,17,7,4 20,7,12,3 11,8,4,4',
+  '#C4344A: 21,4,9,3 23,2,5,2 17,5,6,3 14,7,5,3',
+  // reins, from Santa's mitten along all three reindeer
+  '#3A2412: 38,21,12,1 50,22,16,1 66,23,13,1 87,23,19,1 106,22,13,1 127,23,21,1 148,22,13,1',
+  // sleigh: rim, body, runners, curl
+  '#5AC8E0: 4,27,8,2 11,28,22,2 33,26,8,2 2,25,5,3',
+  '#23306E: 4,29,36,7 6,36,32,3 9,39,27,2 38,28,4,5 3,27,4,4',
+  '#3E55A8: 8,31,28,1 10,37,24,1',
+  '#F6F2FF: 10,33,1,3 9,34,3,1 19,33,1,3 18,34,3,1 28,33,1,3 27,34,3,1 14,30,1,1 23,30,1,1 32,30,1,1',
+  '#FFD36B: 11,41,2,5 31,41,2,5 4,46,42,2 45,44,3,3 47,40,2,5 44,38,4,2 43,39,2,3 2,44,3,2',
+];
+const DEER_GAP = 42;
+const paint = (lines) => lines.map((line) => {
+  const [fill, blocks] = line.split(': ');
+  return blocks.split(' ').map((b) => { const [x, y, w, hgt] = b.split(','); return `<rect x="${x}" y="${y}" width="${w}" height="${hgt}" fill="${fill}"/>`; }).join('');
+}).join('');
+function sleighArt() {
+  const team = [2, 1, 0].map((n) => `<g transform="translate(${n * DEER_GAP} 0)">${paint(DEER)}</g>`).join('');
+  return `<svg viewBox="0 0 184 50" shape-rendering="crispEdges" aria-hidden="true">${team}${paint(ART)}</svg>`;
+}
+const FLIGHT_MS = 2560;
+// flies over the home screen's own sky: the menu fades out, the game fades in. Click to skip; off with reduced motion
+function flight() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return { done: Promise.resolve(), end() {} };
+  const sleigh = h('div', { class: 'sleigh' });
+  sleigh.innerHTML = sleighArt(); // fixed drawing, no user text
+  const el = h('div', { class: 'flight' }, sleigh);
+  const done = new Promise((r) => { el.addEventListener('click', r); setTimeout(r, FLIGHT_MS); });
+  root.append(el);
+  root.classList.add('leaving');
+  santa();
+  return { done, end: () => {
+    el.remove();
+    root.classList.remove('leaving');
+    root.classList.add('arrive');
+    setTimeout(() => root.classList.remove('arrive'), 850);
+  } };
+}
+
 async function newGame() {
+  const trip = flight();
   try {
     const kinds = ['trader', 'liar', 'fortress'];
     // rivals are random and may repeat; a seeded demo keeps the other two, so it plays the same every time
@@ -154,11 +329,12 @@ async function newGame() {
     const body = { cards: [S.startCard, ...rest] };
     if (SEED != null) body.seed = SEED;
     const j = await call('new', body);
+    await trip.done; // the game is only switched on after the flight: no poll or card timer runs behind it
     const name = Object.keys(j.tokens)[0];
     S.game = { game_id: j.game_id, token: j.tokens[name], name };
     S.view = null; S.nudge = null; S.peek = false; S.guesses = {}; S.seen = {};
     setView(await call('state'));
-  } catch (e) { toast(e.message); }
+  } catch (e) { toast(e.message); } finally { trip.end(); }
 }
 function quit() {
   if (S.view && S.view.phase === 'reveal') return leave(); // game over: nothing to ask about
@@ -210,6 +386,12 @@ function buildFx() {
     h('div', { class: 'cab ab', style: 'right:124px;bottom:76px' }, h('i', { class: 'sm' }), h('i', { class: 'sm', style: 'animation-delay:-1s' }), h('i', { class: 'sm', style: 'animation-delay:-2s' })),
     spr('tree', 'right:55px;bottom:76px'), spr('tree2', 'right:-7px;bottom:78px'),
   );
+  // snowball fight: each kid is a wrapper so it can run off while the elf inside keeps bobbing
+  [['Kabir', 22, 0], ['Zoya', 39, 0.4], ['Mia', 56, 0.2]].forEach(([who, left, d], i) =>
+    bg.append(h('div', { class: 'kid ab', style: `left:${left}%;animation-delay:${i * 0.15}s` }, elf(who, d))));
+  // [from %, distance in vw, arc height, delay]: everyone throws, and everyone gets thrown at
+  [[25, 15, 46, 0], [42, 15, 46, 1.2], [57, -32, 80, 2.2]].forEach(([left, to, up, d]) =>
+    bg.append(h('i', { class: 'ball ab', style: `left:${left}%;--to:${to}vw;--up:-${up}px;animation-delay:${d}s` })));
   const lt = h('div', { class: 'lt' });
   for (let k = 0; k < 40; k++) lt.append(h('i', { style: `margin-top:${Math.round(8 + 9 * Math.sin(k / 2.2))}px` }));
   const sn = h('div', { class: 'sn', 'aria-hidden': 'true' });
@@ -221,13 +403,15 @@ function buildFx() {
 }
 
 /* ---------- screens ---------- */
-function hdr(title, turnChip) {
+function hdr(title) {
   const v = S.view;
   return [
     h('div', { class: 'hud hudl' },
-      h('button', { class: 'bt o', onclick: () => { S.help = true; draw(); } }, 'HOW TO PLAY')),
+      h('button', { class: 'bt o', onclick: () => { S.help = true; draw(); } }, 'RULES'),
+      h('button', { class: 'bt o', onclick: openDemo }, '▶ WATCH DEMO')),
     h('div', { class: 'hud', style: 'right:36px' },
-      turnChip ? h('span', { class: 'tg', style: 'background:#FFD36B;color:#3A2A05' }, turnChip) : null,
+      h('button', { class: 'theme', 'aria-label': S.muted ? 'Turn music on' : 'Mute music', title: 'Music', onclick: () => toggleSound('muted', 'elf-heist-muted') }, icon(S.muted ? TUNE_OFF : TUNE_ON)),
+      h('button', { class: 'theme', 'aria-label': S.quiet ? 'Turn sound effects on' : 'Mute sound effects', title: 'Sound effects', onclick: () => toggleSound('quiet', 'elf-heist-quiet') }, icon(S.quiet ? QUIET : SOUND)),
       h('button', { class: 'theme', 'aria-label': 'Switch to ' + (S.theme === 'day' ? 'night' : 'day') + ' theme', onclick: toggleTheme }, icon(S.theme === 'day' ? MOON : SUN)), // the theme you switch to
       S.game ? h('button', { class: 'theme quit', 'aria-label': 'Quit to the home screen', title: 'Quit', onclick: quit }, icon(DOOR)) : null),
     h('div', { class: 'ab ribwrap' }, h('h1', { class: 'rib', style: 'margin:0' }, title)),
@@ -248,7 +432,7 @@ function helpBody() {
   const close = () => { S.help = false; draw(); };
   return h('div', { class: 'help' },
     h('button', { class: 'bt g x', 'aria-keyshortcuts': 'Escape', onclick: close }, 'ESC ✕'),
-    h('h2', { class: 'rib' }, 'HOW TO PLAY'),
+    h('h2', { class: 'rib' }, 'RULES'),
     h('p', { class: 'goal' }, 'Find out what the others bought. Keep your gift hidden.'),
     h('div', { class: 'three' }, STEPS.map(([title, big, lines]) =>
       pn(title, [h('div', { class: 'bignum' }, big), lines.map((t) => h('p', {}, t))], { tab: '#2E7D4F' }))),
@@ -265,9 +449,55 @@ const PICKS = [
   ['fortress', 'Mia', 'Fortress', 'Never trade. Give nothing away.'],
 ];
 /* the home screen: title, pick an elf, start */
+/* ---------- demo: one game in six short animated scenes ---------- */
+const chip = (text, cls = '') => h('span', { class: 'bt ' + cls }, text); // looks like a button, does nothing
+const who = (name, say) => h('div', { class: 'col', style: 'align-items:center;gap:8px' }, say ? h('div', { class: 'bub' }, say) : null, elf(name), h('b', {}, name));
+const DEMO = [
+  ['Pick your elf. You play Mia.', () => [['Kabir', 'trader'], ['Zoya', 'liar'], ['Mia', 'fortress']].map(([n, card], i) =>
+    h('div', { class: 'col' + (i === 0 ? ' chosen' : ''), style: 'align-items:center;gap:8px' }, elf(n), tag(card)))],
+  ['Each turn, pick a move, then start the turn.', () => [h('div', { class: 'col', style: 'width:220px' },
+    chip('TRADE', 'o tap1'), chip('HOLD & LIE', 'o'), chip('START TURN 1', 'g tap2'))]],
+  ['TRADE asks both rivals. Cedar says no to a Fortress, so now you know who it is.', () => [
+    who('Kabir', 'Deal. Swap with me.'), who('Mia'), h('div', { class: 'col', style: 'align-items:center;gap:8px' },
+      h('span', { class: 'tg no late' }, shield(), 'Cedar says no'), elf('Zoya'), h('b', {}, 'Zoya'), h('span', { class: 'late' }, tag('fortress')))]],
+  ['A card pops up. You have 10 seconds. SYSTEM SAYS is what really moves.', () => [h('div', { class: 'col', style: 'width:320px;gap:10px' },
+    h('div', { class: 'sys' }, h('b', {}, 'SYSTEM SAYS'), 'You give: tier 1 clue. You get: tier 1 clue from Kabir’s elf.'),
+    h('div', { class: 'tm drain' }, Array.from({ length: 10 }, (_, i) => h('i', { class: 'on', style: `animation-delay:${(9 - i) * 0.23}s` }))),
+    h('div', { class: 'row' }, chip('DENY', 'o'), chip('APPROVE', 'g tap2')))]],
+  ['The clue may be fake. After 3 turns, guess what each rival bought.', () => [h('div', { class: 'col', style: 'width:300px;gap:14px' },
+    h('div', { class: 'cl' }, h('span', {}, 'something for a cosy evening'), h('span', { class: 'tg pe' }, 'from Kabir')),
+    h('div', { class: 'row' }, h('b', {}, 'Kabir’s gift?'), h('span', { class: 'tg pe late' }, 'mug')))]],
+  ['Right guess +3. If someone guesses yours, −3. The reveal shows who lied.', () => [
+    h('div', { class: 'col', style: 'align-items:center;gap:8px' }, elf('Mia'), h('span', { class: 'bignum late' }, '+3'), h('b', {}, 'You win')),
+    h('div', { class: 'col', style: 'align-items:center;gap:8px' }, elf('Kabir'), h('span', { class: 'bignum late' }, '−3'), h('span', { class: 'late' }, tag('liar')))]],
+];
+const DEMO_MS = 3000;
+let demoBox, demoTimer;
+function openDemo() {
+  let at = 0, playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const show = () => {
+    clearTimeout(demoTimer);
+    const [text, scene] = DEMO[at];
+    demoBox.replaceChildren(h('div', { class: 'help' },
+      h('button', { class: 'bt g x', onclick: () => demoBox.close() }, 'ESC ✕'),
+      h('h2', { class: 'rib' }, 'DEMO'),
+      h('div', { class: 'stage' }, scene()),
+      h('p', { class: 'goal', 'aria-live': 'polite' }, `${at + 1}. ${text}`),
+      h('div', { class: 'dots', 'aria-hidden': 'true' }, DEMO.map((_, i) => h('i', { class: i === at ? 'on' : '' }))),
+      h('div', { class: 'row' },
+        h('button', { class: 'bt o', onclick: () => step(-1) }, '‹ BACK'),
+        h('button', { class: 'bt o', id: 'demo-play', onclick: () => { playing = !playing; show(); document.getElementById('demo-play').focus(); } }, playing ? 'PAUSE' : 'PLAY'),
+        h('button', { class: 'bt o', onclick: () => step(1) }, 'NEXT ›'))));
+    if (playing) demoTimer = setTimeout(() => step(1), DEMO_MS);
+  };
+  const step = (d) => { at = (at + d + DEMO.length) % DEMO.length; show(); };
+  if (!demoBox.open) demoBox.showModal();
+  show();
+}
+
 function screenStart() {
   return [
-    ...hdr('ELF HEIST', ''),
+    ...hdr('ELF HEIST'),
     h('div', { class: 'ct' }, h('div', { class: 'home' },
       h('p', { class: 'tagline' }, 'A Secret Santa spying game. Find out what the others bought. Keep yours hidden.'),
       h('div', { class: 'l2', id: 'pick-label' }, 'Choose your elf'),
@@ -325,6 +555,14 @@ function cluesPanel(v) {
 // a Fortress never trades, so it is not offered the button
 const movesFor = (y) => NUDGES.filter((n) => n !== 'push' || y.card !== 'fortress');
 
+// which turn you are on: the one being played, or else the one you are about to start
+function turnBar(v) {
+  const n = v.waiting ? v.turn : Math.min(v.turn + 1, v.turns);
+  return h('div', { class: 'turns' },
+    h('div', { class: 'bar', 'aria-hidden': 'true' }, Array.from({ length: v.turns }, (_, i) => h('i', { class: i < n ? 'on' : '' }))),
+    h('div', { class: 'm' }, `Turn ${n} of ${v.turns}`));
+}
+
 function screenLive(v) {
   const y = v.you;
   const inPlay = v.phase === 'play';
@@ -343,7 +581,7 @@ function screenLive(v) {
     return h('div', {}, line ? h('div', { class: 'bub' }, fmt(line)) : h('div', { class: 'bub quiet', 'aria-label': 'Nothing said yet' }, '· · ·'), elf(p, i * 0.3), h('div', { class: 'nm', style: 'font-size:20px' }, p), p === y.name ? tag(y.card) : hid());
   }));
   const moves = movesOf(v);
-  const mid = pn('THE ELVES', [elves, h('div', { class: 'l2' }, 'The moves' + (v.turn ? ' · turn ' + v.turn : '')), moves.length ? moves.map(moveRow) : h('p', { class: 'm', style: 'margin:0' }, 'No moves yet.')]);
+  const mid = pn('THE ELVES', [elves, h('div', { class: 'l2' }, 'The moves' + (v.turn ? ' · turn ' + v.turn : '')), h('div', { class: 'log' }, moves.length ? moves.map(moveRow) : h('p', { class: 'm', style: 'margin:0' }, 'No moves yet.'))]);
 
   let status;
   if (v.waiting || S.busyTurn) status = h('p', { style: 'margin:0' }, spinner(), ' ', S.busyTurn ? 'The elves are scheming…' : 'A trade card is open.');
@@ -358,9 +596,9 @@ function screenLive(v) {
     ];
   }
   else status = h('p', { style: 'margin:0' }, spinner(), ' Moving on…');
-  const right = h('div', { class: 'right' }, pn('YOUR TURN', status), cluesPanel(v));
+  const right = h('div', { class: 'right' }, pn('YOUR TURN', [turnBar(v), status]), cluesPanel(v));
 
-  return [...hdr('ELF HEIST', `Turn ${Math.max(v.turn, 1)} / ${v.turns}`), h('div', { class: 'ct' }, h('div', { class: 'live board' }, h('div', { class: 'side' }, left), h('div', { class: 'mid' }, mid), right))];
+  return [...hdr('ELF HEIST'), h('div', { class: 'ct' }, h('div', { class: 'live board' }, h('div', { class: 'side' }, left), h('div', { class: 'mid' }, mid), right))];
 }
 
 function tmBlocks(k) {
@@ -396,7 +634,7 @@ function screenTrade(v) {
   ] : h('p', { class: 'm', style: 'margin:0' }, 'Cedar has not blocked any of your offers yet.'), { tab: '#2E7D4F', style: 'width:260px;flex:none' });
 
   const partner = h('div', { class: 'col', style: 'align-items:center;gap:6px;width:130px;flex:none' }, elf(c.partner), h('div', { class: 'nm', style: 'font-size:20px' }, c.partner), hid());
-  return [...hdr('INCOMING TRADE', `Turn ${v.turn} / ${v.turns}`), h('div', { class: 'ct' }, h('div', { class: 'live', style: 'align-items:flex-start;justify-content:center' }, partner, card, rul))];
+  return [...hdr('INCOMING TRADE'), h('div', { class: 'ct' }, h('div', { class: 'live', style: 'align-items:flex-start;justify-content:center' }, partner, card, rul))];
 }
 
 function screenGuess(v) {
@@ -413,7 +651,7 @@ function screenGuess(v) {
       h('button', { class: 'bt g wide', style: 'min-height:56px;font-size:18px', disabled: !ready, onclick: sendGuesses }, 'LOCK IN GUESSES'),
     ];
   }
-  return [...hdr('GUESS THE GIFTS', `Turn ${v.turns} / ${v.turns}`), h('div', { class: 'ct' }, h('div', { class: 'live', style: 'justify-content:center' },
+  return [...hdr('GUESS THE GIFTS'), h('div', { class: 'ct' }, h('div', { class: 'live', style: 'justify-content:center' },
     h('div', { style: 'flex:1 1 320px;max-width:420px' }, pn('YOUR GUESSES', body, { tab: '#2E7D4F' }), cluesPanel(v)),
     h('div', { style: 'flex:1 1 420px;max-width:600px' }, allMoves(v))))];
 }
@@ -467,18 +705,17 @@ function screenReveal(v) {
   const sign = h('div', { style: 'text-align:center;margin-bottom:50px' }, h('span', { class: 'sign' }, headline));
   const again = h('div', { style: 'text-align:center;margin-top:40px' }, h('button', { class: 'bt g', onclick: leave }, 'PLAY AGAIN'));
   const middle = h('div', { style: 'flex:1 1 480px;max-width:560px' }, pod);
-  const turn = `Turn ${v.turns} / ${v.turns}`;
   // tie: no fireworks, same side-by-side layout as the win screen (meter left, clues right)
-  if (tie) return [...hdr('IT’S A TIE', turn),
+  if (tie) return [...hdr('IT’S A TIE'),
     h('div', { class: 'ct' }, sign, h('div', { class: 'live', style: 'justify-content:center;align-items:flex-start' }, stamp, middle, clues), again)];
-  return [...hdr('MIDNIGHT', turn), ...fw,
+  return [...hdr('MIDNIGHT'), ...fw,
     h('div', { class: 'ct' }, sign, h('div', { class: 'live', style: 'justify-content:center;align-items:flex-start' }, stamp, middle, clues), again)];
 }
 
 /* ---------- draw ---------- */
 function draw() {
   const v = S.view;
-  const key = JSON.stringify([v && { ...v, cards: (v.cards || []).map((c) => ({ ...c, ms_left: 0 })) }, S.theme, S.nudge, S.peek, S.busyTurn, S.tapping, S.help, S.err, !!S.game, S.startCard, S.guesses]);
+  const key = JSON.stringify([v && { ...v, cards: (v.cards || []).map((c) => ({ ...c, ms_left: 0 })) }, S.theme, S.nudge, S.peek, S.busyTurn, S.tapping, S.help, S.muted, S.quiet, S.err, !!S.game, S.startCard, S.guesses]);
   if (key === S.key) return;
   S.key = key;
   root.dataset.theme = S.theme;
@@ -500,21 +737,24 @@ function draw() {
   if (rules && !dlg.open) { dlg.replaceChildren(helpBody()); dlg.showModal(); dlg.scrollTop = 0; }
   else if (!rules && dlg.open) dlg.close();
   if (ask.open && v && v.phase === 'play' && v.cards && v.cards.length) ask.close(); // never hide a timed card
+  if (demoBox.open && v && v.phase === 'play' && v.cards && v.cards.length) demoBox.close();
   // a new card starts on DENY: the safe answer, and no tabbing against the clock
   const card = v && v.phase === 'play' && v.cards && v.cards[0];
   const deny = card && card.trade_id !== S.focusedCard && document.getElementById('deny');
   if (deny && !deny.disabled) { S.focusedCard = card.trade_id; deny.focus(); }
 }
-/* One zoom level for every screen, so buttons stay the same size when you move between them.
-   It depends only on the window; a screen taller than that scrolls. Layout is computed wider, then scaled. */
-const DESIGN_HEIGHT = 900, MIN_SCALE = 0.6;
+/* The game is drawn on a canvas at least 1120 wide and 735 tall, and zoomed to fill the window above the
+   village (which is not zoomed, so it gets a fixed strip). One zoom for every screen keeps buttons the same size. */
+const DESIGN_WIDTH = 1120, DESIGN_HEIGHT = 735, VILLAGE = 150, MIN_SCALE = 0.6, MAX_SCALE = 1.8;
 function fit() {
-  const vh = window.innerHeight;
-  const sc = Math.max(MIN_SCALE, Math.min(1, vh / DESIGN_HEIGHT));
-  main.style.transform = sc < 1 ? `scale(${sc})` : '';
-  main.style.width = sc < 1 ? (100 / sc) + '%' : '';
+  const vw = root.clientWidth, vh = window.innerHeight;
+  const sc = Math.max(MIN_SCALE, Math.min(MAX_SCALE, vw / DESIGN_WIDTH, (vh - VILLAGE) / DESIGN_HEIGHT));
+  main.style.transform = `scale(${sc})`;
+  main.style.width = (100 / sc) + '%';
+  main.style.setProperty('--vh', Math.round(vh / sc) + 'px'); // window height in canvas pixels
+  main.style.setProperty('--village', Math.round(VILLAGE / sc) + 'px');
   const hgt = main.offsetHeight * sc;
-  root.style.height = hgt > vh ? Math.ceil(hgt) + 'px' : '';
+  root.style.height = hgt > vh + 1 ? Math.ceil(hgt) + 'px' : '';
 }
 window.addEventListener('resize', fit);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
@@ -549,7 +789,7 @@ function tick() {
 const fx = h('div', { id: 'fx' });
 const main = h('div', { id: 'main' });
 // native dialog: keeps the page behind as it is, and Esc closes it
-const dlg = h('dialog', { class: 'rules', 'aria-label': 'How to play', onclose: () => { S.help = false; draw(); }, onclick: (e) => { if (e.target === dlg) dlg.close(); } });
+const dlg = h('dialog', { class: 'rules', 'aria-label': 'Rules', onclose: () => { S.help = false; draw(); }, onclick: (e) => { if (e.target === dlg) dlg.close(); } });
 // "are you sure?": KEEP PLAYING comes first, so it gets the focus and Enter is safe
 const ask = h('dialog', { class: 'rules ask', 'aria-labelledby': 'ask-title' },
   h('div', { class: 'help' },
@@ -558,9 +798,14 @@ const ask = h('dialog', { class: 'rules ask', 'aria-labelledby': 'ask-title' },
     h('div', { class: 'go' },
       h('button', { class: 'bt g', onclick: () => ask.close() }, 'KEEP PLAYING'),
       h('button', { class: 'bt o', onclick: goHome }, 'QUIT'))));
-root.append(fx, main, dlg, ask);
+demoBox = h('dialog', { class: 'rules demo', 'aria-label': 'Demo', onclose: () => clearTimeout(demoTimer) });
+root.append(fx, main, dlg, ask, demoBox);
 S.theme = qs.get('theme') === 'day' || qs.get('theme') === 'night' ? qs.get('theme')
   : (localStorage.getItem('elf-heist-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'day' : 'night'));
 draw();
 setInterval(refresh, 1000);
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, startMusic);
+startMusic();
+fx.addEventListener('animationiteration', fightNoise);
+addEventListener('click', blip);
 setInterval(tick, 100);
