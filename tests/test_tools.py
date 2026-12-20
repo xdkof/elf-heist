@@ -8,9 +8,9 @@ from types import SimpleNamespace
 import strands
 
 from agents import elves
-from agents.game import new_game
+from agents.game import clue_to_give, new_game
 from agents.tools import trade_tool
-from shared.schemas import Clue, Move, TurnLog
+from shared.schemas import Clue, Move, Player, TurnLog
 
 p = new_game(["trader", "liar", "fortress"], random.Random(1))
 propose_trade, offers = trade_tool(p["Mia"], p, 1)
@@ -28,14 +28,17 @@ prompts = []
 
 
 class FakeAgent:  # calls every tool it was given, then answers probe
+    line = "Zoya, hm"
+    offer = True
+
     def __init__(self, tools, **_):
         self.tools = tools
 
     def __call__(self, prompt, structured_output_model):
         prompts.append(prompt)
-        for t in self.tools:
+        for t in self.tools * self.offer:
             t(target="Kabir", tier=1)
-        return SimpleNamespace(structured_output=Move(move="probe", line="Zoya, hm", target="Kabir"))
+        return SimpleNamespace(structured_output=Move(move="probe", line=self.line, target="Kabir"))
 
 
 strands.Agent, elves._model = FakeAgent, lambda: None
@@ -53,4 +56,19 @@ assert elves.trim("one two. " + "w " * 30) == "one two."
 assert elves.trim("w " * 30) == " ".join(["w"] * 25) + "..."
 assert elves.trim(" short line ") == "short line"
 assert elves.trim("hm") == "hm"
+
+h = [TurnLog(1, "Kabir", "probe", "Zoya, nice magnifying glass")]
+held = Player("Mia", "trader", None, 2, received=[Clue("x", 2, "made of paper", True, "Kabir")])
+assert elves.flaw(Move(move="probe", line="your magnifying glass", target="Kabir"), held, h) == "'magnifying glass' was already said"
+assert elves.flaw(Move(move="probe", line="made of paper, huh", target="Kabir"), held, h).startswith("you said your clue")
+assert elves.flaw(Move(move="probe", line="socks again?", target="Kabir"), held, h) == "no clue of yours points to socks"
+assert elves.flaw(Move(move="bluff", line="socks again?", target="Kabir"), held, h) == ""  # bluffs may lie
+assert elves.flaw(Move(move="probe", line="that book bores Santa", target="Kabir"), held, h) == ""
+FakeAgent.line = "Zoya, socks again?"
+elves.llm_move(p["Zoya"], p, 1, [])
+assert prompts[-1].startswith("Same move, new line: no clue of yours points to socks")
+done = new_game(["trader", "liar"], random.Random(1))
+done["Mia"].received.append(clue_to_give(done["Kabir"], 2))
+FakeAgent.line, FakeAgent.offer = "Kabir, hm", False
+assert elves.llm_move(done["Mia"], done, 2, [], "push").move == "probe"  # swap already done: no dead offer
 print("ok")

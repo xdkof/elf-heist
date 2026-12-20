@@ -1,6 +1,7 @@
 """Elf brains. MODEL unset = scripted bots; otherwise a Strands agent."""
 import functools
 import os
+import re
 
 from shared.schemas import GIFTS, TURNS, Move
 
@@ -34,6 +35,30 @@ def trim(line, limit=25):
     cut = " ".join(words[:limit])
     end = max(cut.rfind(p) for p in ".!?")
     return cut[:end + 1] if end > 0 else cut + "..."
+
+
+COMMON = {"your", "gift", "that", "with", "this", "have", "like", "just", "what", "even", "than", "mine",
+          "from", "they", "them", "been", "were", "will", "about", "clue", "clues", "really", "still"}
+
+
+def pairs(line):
+    words = [w for w in re.findall(r"[a-z']+", line.lower()) if len(w) > 3 and w not in COMMON]
+    return {" ".join(words[i:i + 2]) for i in range(len(words) - 1)}
+
+
+def flaw(move, me, history):
+    """What a line gets wrong, or "". Checked in code because the model ignores these rules too often."""
+    low = move.line.lower()
+    said = set().union(*(pairs(t.line) for t in history))
+    if copied := pairs(move.line) & said:
+        return f"'{min(copied)}' was already said"
+    if leak := next((c.text for c in me.received if c.tier < 3 and c.text.lower() in low), None):
+        return f"you said your clue '{leak}' out loud"
+    held = {g for c in me.received for g in fits(c)}
+    named = [g for g in GIFTS if re.search(rf"\b{g.removesuffix('s')}", low) and g not in held]
+    if named and move.move != "bluff":
+        return f"no clue of yours points to {named[0]}"
+    return ""
 
 
 def fits(clue):
@@ -132,11 +157,16 @@ def llm_move(me, players, turn, history, nudge=None):
         elif not offers and can_trade(me) and turn > 1:  # the prompt orders an offer; the model often forgets
             move.move = "offer_trade"
         if move.move == "offer_trade" and not offers:  # ask Cedar before the handler does, so no wasted offer
-            for name in [move.target, *others.split(", ")]:
-                if propose_trade(target=name, tier=turn).startswith("pending"):
-                    break
+            tries = [propose_trade(target=name, tier=turn) for name in [move.target, *others.split(", ")]]
+            if not offers and tries[0] == "repeat":  # a repeat is a dead move; a Cedar block at least shows on screen
+                move.move = "probe"
         if offers:  # Cedar let an offer through: that offer is the move, whatever the answer said
             move.move, (move.target, move.tier) = "offer_trade", offers[0]
+        if reason := flaw(move, me, history):  # one rewrite; keep the first line if that fails too
+            try:
+                move.line = agent(f"Same move, new line: {reason}.", structured_output_model=Move).structured_output.line
+            except Exception:
+                pass
     except Exception as e:  # a failed model call must not end the game
         print(f"  ! {me.name}'s elf failed: {type(e).__name__}: {e}")
         return Move(move="refuse", line="...", target=next(n for n in players if n != me.name))
