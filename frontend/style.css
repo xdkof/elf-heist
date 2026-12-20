@@ -155,3 +155,59 @@ select{min-height:44px;width:100%;background:var(--pn);color:var(--tx);border:3p
 /* right column: the same gap as between the columns */
 .board>.right{gap:20px}.board>.right>.pn{margin:0!important}
 @media(min-width:601px){.ribwrap{top:70px}.rib{font-size:48px;padding:16px 60px 14px;letter-spacing:4px}.rib:before,.rib:after{width:46px;top:15px}.rib:before{left:-37px}.rib:after{right:-37px}}
+/* turn counter in the Your turn box */
+.turns{margin-bottom:14px}.turns .bar{display:flex;gap:5px;margin-bottom:6px}
+.turns .bar i{flex:1;height:10px;background:#0000002a;box-shadow:inset 0 0 0 2px var(--mu)}.turns .bar i.on{background:#FFD36B;box-shadow:none}
+.r[data-theme="day"] .turns .bar i.on{background:#2E7D4F}
+/* roomier side boxes, tighter middle */
+.live.board{max-width:1240px;margin:0 auto}
+.board>.side{width:260px}.board>.right{width:300px}.board>.mid{flex-basis:320px}
+.board>.side>.pn,.board>.right>.pn{padding:22px 20px 24px}
+.el3.tri{max-width:600px;margin-left:auto;margin-right:auto}
+.el3.tri>div:nth-child(1){margin-top:80px}
+@media(max-width:999px){.board>.right{order:-1;width:100%}.board>.side{width:100%}}
+/* the board fills the canvas down to the village */
+.live.board{max-width:1400px}
+@media(min-width:1000px){.live.board{min-height:calc(var(--vh,740px) - 176px - 130px)}.ct{padding-bottom:100px}
+.board .el3{margin-top:6px}.board .el3 .elf{zoom:1.35}.el3.tri>div:nth-child(1){margin-top:36px}
+.board .el3 .bub{margin-bottom:12px;padding:8px 12px}.log{max-height:112px;overflow:auto}}
+/* stop the board above the village */
+@media(min-width:1000px){.ct{padding-top:164px;padding-bottom:var(--village,150px)}.ribwrap{top:60px}
+.live.board{min-height:calc(var(--vh,830px) - 164px - var(--village,150px))}
+.board .el3 .elf{zoom:1.2}.el3.tri>div:nth-child(1){margin-top:24px}.board .el3{margin-top:0}.log{max-height:100px}
+.board .el3 .bub{margin-bottom:10px;padding:6px 10px}.board .mid .l2{margin-top:10px}}
+/* sleigh transition: same sky and village, only the menu leaves and the game arrives */
+.ct>.home{transition:opacity .7s,translate .7s}
+.r.leaving .ct>.home{opacity:0;translate:0 16px;pointer-events:none}
+.r.arrive .ct>*{animation:arrive .8s ease-out both}
+.flight{position:fixed;inset:0;z-index:15;overflow:hidden;cursor:pointer}
+.sleigh{position:absolute;left:0;top:50%;width:min(600px,66vw);animation:ride 2.56s linear both}.sleigh svg{display:block;width:100%}
+.sleigh svg{animation:bob .5s steps(1) infinite}
+@keyframes ride{0%{transform:translate(-100%,-50%)}50%{transform:translate(calc(50vw - 50%),calc(-50% - 16px))}100%{transform:translate(100vw,-50%)}}
+@keyframes arrive{from{opacity:0;translate:0 16px}}
+/* snowball fight in the footer */
+.kid{bottom:58px;zoom:.9}
+.ball{width:12px;height:12px;background:#fff;box-shadow:0 0 0 2px #9DB7DD;bottom:112px;opacity:0;animation:throw 3.6s linear infinite}
+@keyframes throw{0%{translate:0 0;opacity:1}30%{translate:calc(var(--to)/2) var(--up);opacity:1}60%{translate:var(--to) 8px;opacity:1}61%,100%{translate:var(--to) 8px;opacity:0}}
+/* during the flight they run off to the right; they are back when the game arrives */
+.r.leaving .kid{animation:dash 2.08s ease-in forwards}.r.leaving .kid .elf{animation-duration:.3s}.r.leaving .ball{display:none}
+.r.arrive .kid{animation:arrive .8s ease-out both}
+@keyframes dash{to{translate:110vw 0}}
+@media(max-width:700px){.ball{display:none}}
+/* demo walkthrough */
+.demo .stage{display:flex;gap:44px;align-items:flex-end;justify-content:center;min-height:240px;width:100%;text-align:left}
+.demo .bt{display:inline-flex;align-items:center;justify-content:center}.demo .bub{min-height:0;max-width:180px;text-align:center}
+.demo .goal{min-height:58px;max-width:620px}.demo .elf{zoom:1.1}
+.demo .chosen{animation:chosen .67s steps(2) infinite}.demo .late{animation:late 3s steps(1) both}
+.demo .tap1{animation:tapped 3s 0s both}.demo .tap2{animation:tapped 3s 1.07s both}
+.demo .drain i{animation:drain .2s linear forwards}
+.dots{display:flex;gap:8px}.dots i{width:12px;height:12px;background:var(--mu);opacity:.4}.dots i.on{opacity:1;background:var(--focus)}
+@keyframes chosen{50%{transform:translateY(-10px)}}@keyframes late{0%,30%{opacity:0}31%,100%{opacity:1}}
+@keyframes tapped{0%,20%{transform:none;filter:none}28%{transform:scale(.92);filter:brightness(1.8)}36%,100%{transform:none;filter:brightness(1.5)}}
+@keyframes drain{to{background:#0000002a;box-shadow:inset 0 0 0 2px var(--mu)}}
+@media(max-width:600px){.demo .stage{gap:12px;flex-wrap:wrap}}
+/* pixel snowflakes */
+.fl{width:18px;height:18px;background:url(snowflake.svg) center/contain no-repeat;box-shadow:none}
+.fl:nth-child(3n){width:24px;height:24px}.fl:nth-child(3n+1){width:14px;height:14px}
+/* flakes land on the ground (108px of snow, biggest flake 24px) and vanish there */
+@keyframes fall{from{transform:translateY(-24px)}99%{opacity:1}to{transform:translateY(calc(100vh - 128px));opacity:0}}
